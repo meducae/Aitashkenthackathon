@@ -41,25 +41,35 @@ import { LazyMarketHeatmap, LazyMarketWatchPanel } from '../intl'
 import { LazyMonitoringMap3D } from '../local/spatial/LazyMonitoringMap3D'
 import { useDataFreshness, useFactor, useOpenCaseCount } from './api'
 import { MarketPanels } from './MarketPanels'
+import { Observation } from './Observation'
+import { ExchangeMovers } from './ExchangeMovers'
+import { Queue } from './Queue'
+import { ScopeLine } from './ScopeLine'
+import { SelectionRow } from './SelectionRow'
 import {
   FRESHNESS_STATUS,
   daysBefore,
   episodeHref,
   freshnessStatus,
   lastObservation,
-  parseMonitoringParams,
+  monitoringSelection,
+  SCOPE_LABEL,
   sampleCases,
   seriesLabel,
   signalHref,
   surveillancePool,
-  toMonitoringParams,
   type MonitoringParams,
+  type SurveillanceScope,
 } from './model'
 import styles from './MonitoringPage.module.css'
+import { useTerminalState } from '../../workspace/terminal'
+import { TopbarPortal } from '../../workspace/TopbarPortal'
 
 // The market ticker (directive 11 §8), loaded on its own so the page's chunk does not carry it; read only here.
 const MarketTicker = lazy(() => import('../ticker/MarketTicker').then((m) => ({ default: m.MarketTickerStandalone })))
 const TopMovers = lazy(() => import('../ticker/TopMovers').then((m) => ({ default: m.MonitoringTopMovers })))
+// The map's week strip (atlas): its own chunk, like the map, so the page chunk stays small.
+const WeekStrip = lazy(() => import('../local/spatial/WeekStrip'))
 
 // A few rows each (the full lists are one link away on /uzex), so the key figures stay above the fold.
 const EPISODES = 5
@@ -82,10 +92,20 @@ interface Surveillance {
 }
 
 export default function MonitoringPage() {
-  const [params, setParams] = useSearchParams()
-  const filters = parseMonitoringParams(params)
+  // One state for the page and its map (decision 62); legacy keys (`dataset`, `eval`, `product`) are read as theirs.
+  const [terminal, updateTerminal] = useTerminalState()
+  const filters = monitoringSelection(terminal)
+  // The scope the queue counts (and the KPIs and ranking): page-local, «Barcha birja shartnomalari» by default.
+  const [search] = useSearchParams()
+  const scope: SurveillanceScope = search.get('scope') === 'social_basket' ? 'social_basket' : 'all'
   const update = (change: Partial<MonitoringParams>) =>
-    setParams(toMonitoringParams({ ...filters, ...change }), { replace: true })
+    updateTerminal(
+      {
+        ...(change.dataset !== undefined && { dataset_id: change.dataset }),
+        ...(change.product !== undefined && { product_key: change.product }),
+      },
+      { history: 'replace' },
+    )
   const { can } = useAuth()
   const datasetsQ = useDatasets()
   const { pool, demo } = surveillancePool(datasetsQ.data ?? [], filters.synthetic)
@@ -101,63 +121,52 @@ export default function MonitoringPage() {
     document.title = 'Monitoring markazi'
   }, [])
 
-  let surveillancePanels: ReactNode
+  // The surveillance side: its queue sits beside the map, its episodes under «Batafsil». One state for both.
+  let surveillanceState: ReactNode = null
   if (datasetsQ.isPending) {
-    surveillancePanels = (
-      <Region span={7}>
-        <div role="status" aria-label="Kuzatuv maʼlumotlari yuklanmoqda">
-          <Skeleton shape="block" height="22rem" />
-        </div>
-      </Region>
+    surveillanceState = (
+      <div role="status" aria-label="Kuzatuv maʼlumotlari yuklanmoqda">
+        <Skeleton shape="block" height="22rem" />
+      </div>
     )
   } else if (datasetsQ.isError && isNoSnapshot(datasetsQ.error)) {
-    surveillancePanels = (
-      <Region span={7}>
-        <EmptyState
+    surveillanceState = (
+      <EmptyState
           icon="layer"
           title="Tahliliy snapshot hali qurilmagan"
           description={`${problemMessage(datasetsQ.error)} Hodisalar va epizodlar snapshot qurilib, kuzatuv hisoblangach shu yerda ko‘rinadi.`}
           action={<Link href="/uzex?tab=csv">CSV faylni tekshirish</Link>}
-        />
-      </Region>
+      />
     )
   } else if (datasetsQ.isError) {
-    surveillancePanels = (
-      <Region span={7}>
-        <ErrorState
-          title="Kuzatuv to‘plamlari yuklanmadi"
-          description={problemMessage(datasetsQ.error)}
-          onRetry={() => datasetsQ.refetch()}
-          isRetrying={datasetsQ.isFetching}
-        />
-      </Region>
+    surveillanceState = (
+      <ErrorState
+        title="Kuzatuv to‘plamlari yuklanmadi"
+        description={problemMessage(datasetsQ.error)}
+        onRetry={() => datasetsQ.refetch()}
+        isRetrying={datasetsQ.isFetching}
+      />
     )
   } else if (!surveillance) {
-    surveillancePanels = (
-      <Region span={7}>
-        <EmptyState
-          icon="layer"
-          title="Kuzatuv to‘plami ulanmagan"
-          description="Joriy snapshotda birja kuzatuvi uchun to‘plam yo‘q. Birja va chakana narxlar yuqoridagi panellarda."
-        />
-      </Region>
-    )
-  } else {
-    surveillancePanels = (
-      <>
-        <Region span={7}>
-          <EpisodesPanel surveillance={surveillance} freshness={freshness} />
-        </Region>
-        <Region span={5}>
-          <LeadsPanel surveillance={surveillance} />
-        </Region>
-      </>
+    surveillanceState = (
+      <EmptyState
+        icon="layer"
+        title="Kuzatuv to‘plami ulanmagan"
+        description="Joriy snapshotda birja kuzatuvi uchun to‘plam yo‘q. Birja va chakana narxlar xarita ostidagi panellarda."
+      />
     )
   }
 
   const built = dataFreshnessQ.data?.built_at
   return (
     <div className={styles.page} data-density="compact">
+      {/* The market ticker sits in the shell's top bar, as high as it goes (the user's order); on phones, where the bar
+          has no room and hides its slot, it runs right under the bar instead. */}
+      <TopbarPortal>
+        <Suspense fallback={null}>
+          <MarketTicker placement="topbar" />
+        </Suspense>
+      </TopbarPortal>
       <div className={styles.ticker}>
         <Suspense fallback={null}>
           <MarketTicker />
@@ -179,39 +188,72 @@ export default function MonitoringPage() {
         }
       />
       {dataset && <StaleNotice freshness={freshness} label={dataset.label} />}
-      <StatusStrip
-        surveillance={surveillance}
-        surveillancePending={datasetsQ.isPending}
-        dataFreshness={canSources ? dataFreshnessQ : null}
-      />
-      <Suspense fallback={null}>
-        <TopMovers />
-      </Suspense>
-      {surveillance && <FocusCards surveillance={surveillance} />}
-      <PageGrid>
-        {/* The dominant canvas (the user's 13:12 order): the 3D market map of Uzbekistan, the product heatmap beside it. */}
-        <Region span={8}>
-          <Suspense fallback={<Skeleton shape="block" height="22rem" />}>
+      {/* The first screen (directive 15 §13): the selection, then the 3D map as the dominant canvas with the queue
+          beside it. Everything else follows under «Batafsil». */}
+      <SelectionRow />
+      <Observation />
+      <div className={styles.hero}>
+        <section className={styles.heroMap} aria-label="Hududlar xaritasi">
+          <Suspense fallback={<Skeleton shape="block" height="28rem" />}>
             <LazyMonitoringMap3D />
           </Suspense>
-        </Region>
-        <Region span={4}>
-          <LazyMarketHeatmap />
-        </Region>
-        <MarketPanels productKey={filters.product} onProductChange={(product) => update({ product })} />
-        <Region span={12}>
-          <LazyMarketWatchPanel />
-        </Region>
-        {surveillancePanels}
-        {canSources && (
-          <Region span={8}>
-            <FreshnessPanel query={dataFreshnessQ} />
+          <Suspense fallback={null}>
+            <WeekStrip />
+          </Suspense>
+        </section>
+        <div className={styles.heroQueue}>
+          {surveillance ? (
+            <Queue dataset={surveillance.dataset} demo={surveillance.demo} scope={scope} scopeLabel={SCOPE_LABEL[scope]} />
+          ) : (
+            surveillanceState
+          )}
+        </div>
+      </div>
+      {/* One compact scope line instead of the key-figure cards (directive 12 §5.1); the cards follow under «Batafsil». */}
+      {surveillance && <ScopeLine dataset={surveillance.dataset} scope={scope} />}
+      <section className={styles.details} aria-labelledby="monitoring-details">
+        <h2 id="monitoring-details" className={styles.detailsTitle}>
+          Batafsil
+        </h2>
+        <StatusStrip
+          surveillance={surveillance}
+          surveillancePending={datasetsQ.isPending}
+          dataFreshness={canSources ? dataFreshnessQ : null}
+        />
+        <Suspense fallback={null}>
+          <TopMovers />
+        </Suspense>
+        {/* Exchange contracts ranked on their own one window (surveillance), beside the read model's movers above. */}
+        {surveillance && <ExchangeMovers dataset={surveillance.dataset} demo={surveillance.demo} scope={scope} />}
+        {surveillance && <FocusCards surveillance={surveillance} />}
+        <PageGrid>
+          <Region span={12}>
+            <LazyMarketHeatmap />
           </Region>
-        )}
-        <Region span={4}>
-          <EconomyPanel />
-        </Region>
-      </PageGrid>
+          <MarketPanels productKey={filters.product} onProductChange={(product) => update({ product })} productSelect={false} />
+          <Region span={12}>
+            <LazyMarketWatchPanel />
+          </Region>
+          {surveillance && (
+            <>
+              <Region span={7}>
+                <EpisodesPanel surveillance={surveillance} freshness={freshness} />
+              </Region>
+              <Region span={5}>
+                <LeadsPanel surveillance={surveillance} />
+              </Region>
+            </>
+          )}
+          {canSources && (
+            <Region span={8}>
+              <FreshnessPanel query={dataFreshnessQ} />
+            </Region>
+          )}
+          <Region span={4}>
+            <EconomyPanel />
+          </Region>
+        </PageGrid>
+      </section>
     </div>
   )
 }
@@ -246,7 +288,6 @@ function StatusStrip({
   const canCases = can('cases.read') || can('cases.read_all')
   const dataset = surveillance?.dataset
   const highQ = useSignals(canSignals && dataset ? highTierQuery(dataset) : null)
-  const leadsQ = useSignals(canSignals && dataset ? leadsQuery(dataset) : null)
   const episodesQ = useEpisodes(dataset ? episodesQuery(dataset) : null)
   const casesQ = useOpenCaseCount(canCases)
   const cases = sampleCases(casesQ.data)
@@ -264,7 +305,6 @@ function StatusStrip({
           unit="ta"
           meta={
             <>
-              {leadsQ.data && !leadsQ.isPlaceholderData && <span>Jami signallar: {formatNumber(leadsQ.data.total ?? 0)}</span>}
               {source}
             </>
           }

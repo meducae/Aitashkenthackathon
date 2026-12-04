@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/react'
-import { createMemoryRouter, Outlet, RouterProvider } from 'react-router'
+import { createMemoryRouter, matchRoutes, Outlet, RouterProvider } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import '../design-system/testing/render'
+import { NAV } from '../workspace/nav'
 import { RouteError } from '../workspace/RouteError'
 import { routes } from './router'
 
@@ -56,3 +57,35 @@ describe('workspace errors', () => {
     }
   })
 })
+
+describe('unknown addresses (directive 14 §8, D1)', () => {
+  const leaf = (path: string) => matchRoutes(routes, path)?.at(-1)?.route
+  const inWorkspace = (path: string) => matchRoutes(routes, path)?.some((m) => m.route.errorElement) === true
+
+  it('answers an unknown address under any workspace section inside the workspace, below every real route', () => {
+    const sections = [...NAV.flatMap((g) => g.items).map((item) => item.to), '/ish', '/issiqlik', '/qayta-korish']
+    for (const section of sections) {
+      const path = `${section}/yoq/sahifa`
+      expect([leaf(path)?.path, inWorkspace(path)], path).toEqual([`${section.slice(1)}/*`, true])
+    }
+    expect(leaf('/grafik')?.path).toBe('grafik')
+    expect(leaf('/uzex/davr')?.path).toBe('uzex/davr')
+    expect(leaf('/uzex/E1')?.path).toBe('uzex/:entityId')
+    expect(leaf('/tekshiruvlar/T1/gipotezalar')?.path).toBe('tekshiruvlar/:caseId/gipotezalar')
+    expect(leaf('/tekshiruvlar/T1/yoq')?.path).toBe('tekshiruvlar/*')
+  })
+
+  it('keeps the public fallback for every other unknown address', () => {
+    for (const path of ['/no-such-route', '/xyz/abc']) {
+      expect(leaf(path)?.path).toBe('*')
+      expect(inWorkspace(path)).toBe(false)
+      expect(leaf(path)?.element).toMatchObject({ props: { to: '/', replace: true } })
+    }
+  })
+
+  it('opens the cases for the bare hypotheses address', () => {
+    expect(leaf('/gipotezalar')?.element).toMatchObject({ props: { to: '/tekshiruvlar', replace: true } })
+    expect(inWorkspace('/gipotezalar')).toBe(true)
+  })
+})
+

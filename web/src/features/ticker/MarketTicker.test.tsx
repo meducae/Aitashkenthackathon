@@ -13,6 +13,12 @@ import type { MarketWatchOut, MarketWatchRow } from './types'
 
 const getJson = vi.hoisted(() => vi.fn())
 vi.mock('../../api/client', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../api/client')>()), getJson }))
+// The content tests read the still strip (reduced motion); the moving strip has its own tests below.
+const motion = vi.hoisted(() => ({ reduced: true }))
+vi.mock('../../design-system/motion', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../design-system/motion')>()),
+  useReducedMotion: () => motion.reduced,
+}))
 
 // Real read-model responses (data's fixtures, snapshot snp_p0_check3).
 const retail = retailJson as unknown as MarketWatchOut
@@ -203,3 +209,62 @@ function escape(text: string | null): string {
 function withRow(data: MarketWatchOut, match: (r: MarketWatchRow) => boolean, change: (r: MarketWatchRow) => MarketWatchRow): MarketWatchOut {
   return { ...data, groups: data.groups.map((g) => ({ ...g, rows: g.rows.map((r) => (match(r) ? change(r) : r)) })) }
 }
+
+describe('MarketTickerView in motion (the user’s order)', () => {
+  it('loops two copies, the second hidden from assistive technology and the keyboard, and pauses with its button', () => {
+    motion.reduced = false
+    try {
+      const picked: string[] = []
+      const { container } = render(<MarketTickerView data={retail} onSelect={(row) => picked.push(row.product_label)} />)
+      const copies = container.querySelectorAll('[class*="copy"]')
+      expect(copies).toHaveLength(2)
+      expect(copies[1].getAttribute('aria-hidden')).toBe('true')
+      expect(copies[1].hasAttribute('inert')).toBe(true)
+      // Each product is offered once to the keyboard and to screen readers, however many copies move.
+      const visible = within(copies[0] as HTMLElement).getAllByRole('button')
+      const offered = screen.getAllByRole('button').filter((b) => !/^Lentani /.test(b.getAttribute('aria-label') ?? ''))
+      expect(offered).toHaveLength(visible.length)
+      // A product still selects while the strip moves.
+      fireEvent.click(visible[0])
+      expect(picked).toHaveLength(1)
+      // The pause button stops and restarts the loop (WCAG 2.2.2).
+      const marquee = container.querySelector('[class*="marquee"]') as HTMLElement
+      expect(marquee.hasAttribute('data-paused')).toBe(false)
+      fireEvent.click(screen.getByRole('button', { name: 'Lentani to‘xtatish' }))
+      expect(marquee.hasAttribute('data-paused')).toBe(true)
+      fireEvent.click(screen.getByRole('button', { name: 'Lentani davom ettirish' }))
+      expect(marquee.hasAttribute('data-paused')).toBe(false)
+    } finally {
+      motion.reduced = true
+    }
+  })
+
+  it('fades the moving strip’s ends instead of cutting items hard at the edge', async () => {
+    const { readFileSync } = await import('node:fs')
+    const css = readFileSync('src/features/ticker/MarketTicker.module.css', 'utf8')
+    expect(css).toMatch(/\.viewport \{[^}]*mask-image: linear-gradient\(\s*to right,\s*transparent,\s*currentColor var\(--tz-space-6\)/)
+  })
+
+  it('keeps each price’s source and date in its title and accessible name in the compact top-bar strip', () => {
+    motion.reduced = false
+    try {
+      const { container } = render(<MarketTickerView data={retail} onSelect={() => undefined} placement="topbar" />)
+      const first = within(container.querySelector('[class*="copy"]') as HTMLElement).getAllByRole('button')[0]
+      const title = first.getAttribute('title') ?? ''
+      expect(title).toMatch(/Manba: /)
+      expect(title).toMatch(/\d{2}\.\d{2}\.\d{4}/)
+      // The same text is the button's accessible name, so every price names its source for assistive technology too.
+      expect(first.textContent).toContain(title.slice(0, 40))
+      expect(container.querySelector('[data-placement="topbar"]')).not.toBeNull()
+    } finally {
+      motion.reduced = true
+    }
+  })
+
+  it('stays still under reduced motion: one copy and the arrows, no loop and no pause button', () => {
+    const { container } = render(<MarketTickerView data={retail} onSelect={() => undefined} />)
+    expect(container.querySelectorAll('[class*="copy"]')).toHaveLength(0)
+    expect(screen.getByRole('button', { name: 'Keyingi mahsulotlar' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Lentani to‘xtatish' })).toBeNull()
+  })
+})

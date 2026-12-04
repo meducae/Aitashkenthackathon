@@ -3,6 +3,39 @@
   "family": "macro",
   "versions": [
     {
+      "version": "1.1.0",
+      "methodology_version": "hypotheses/1.0.0",
+      "status": "active",
+      "title_uz": "Umumiy inflyatsion bosim",
+      "title_en": "General inflationary pressure",
+      "mechanism_uz": "Kuzatilgan harakat umumiy inflyatsion sharoitga mos keladi.",
+      "applicable_event_types": ["sudden_price_increase", "persistent_price_increase", "structural_change_point", "abnormal_benchmark_deviation", "analyst_interval"],
+      "applicable_market_types": ["retail", "wholesale", "exchange"],
+      "required_observations": [
+        {"requirement_id": "H03.R1", "kind": "factor", "label_uz": "Rasmiy iste’mol narxlari indeksi", "rule_uz": "obs.factor_observations da kuzatilgan oiladagi cpi_* qatori: manba URL, sana va sha256 bilan. MB asosiy stavkasi narx indeksi emas va hech qachon uning o‘rnida ishlatilmaydi.", "parameters": {}}
+      ],
+      "minimum_data_requirements": [
+        {"requirement_id": "H03.R2", "kind": "document", "label_uz": "Tekshirilayotgan mahsulotsiz indeks yoki og‘irliklar", "rule_uz": "Mahsulot indeks tarkibida: aylana mulohazadan qochish uchun mahsulotsiz indeks yoki uning og‘irligi kerak, bo‘lmasa bog‘liqlik ochiq aytiladi.", "parameters": {}}
+      ],
+      "time_granularity": ["month"],
+      "expected_implications_uz": ["Narx o‘zgarishi umumiy indeks o‘zgarishiga yaqin; nisbiy narx o‘zgarmaydi."],
+      "method_id": "explanation.inflation",
+      "method_version": "1.1.0",
+      "testing_methodology_uz": "Narx izohi dvigatelidagi inflation omili, faqat rasmiy CPI qatori yuklangandan keyin; nisbiy narx va inflyatsiyaga tuzatilgan o‘zgarish.",
+      "supporting_conditions_uz": ["Inflyatsiya hissasining oralig‘i harakat tomonida noldan yuqori."],
+      "contradicting_conditions_uz": ["Nisbiy narx (CPI ga nisbatan) sezilarli o‘sgan."],
+      "known_confounders_uz": ["Mahsulot indeks tarkibida (aylana mulohaza).", "Trend (drift) umumiy omillarni o‘z ichiga oladi."],
+      "alternative_hypothesis_ids": ["H01", "H02"],
+      "falsification_conditions_uz": ["Indeks barqaror, mahsulot narxi esa o‘sgan."],
+      "applicability_restrictions_uz": ["Rasmiy CPI qatori yuklanmaguncha INSUFFICIENT_DATA."],
+      "evidence_request_templates": [
+        {"template_id": "H03.official_cpi", "requirement_id": "H03.R1", "requested_evidence_uz": "Rasmiy oylik iste’mol narxlari indeksi (stat.uz yoki SIAT): fayl, URL, yuklab olingan sana va sha256 bilan; robots va shartlar tekshirilgan.", "reason_uz": "Inflyatsiya gipotezasi rasmiy indeks bo‘lmasa baholanmaydi; boshqa ko‘rsatkich uning o‘rnini bosmaydi.", "expected_value_uz": "Umumiy inflyatsiya (H03) va mahsulotga xos harakatni ajratadi.", "distinguishes": ["H03", "H12"], "default_availability": "public_source_not_ingested", "operational_relevance": 2, "practical_availability": 2},
+        {"template_id": "H03.cpi_weights", "requirement_id": "H03.R2", "requested_evidence_uz": "CPI tarkibida mahsulot og‘irligi yoki mahsulotsiz indeks.", "reason_uz": "Mahsulot indeks tarkibida: aylana mulohazani yopish uchun.", "expected_value_uz": "Inflyatsiyaga tuzatishni aylana bog‘liqliksiz qiladi.", "distinguishes": ["H03"], "default_availability": "public_source_not_ingested", "operational_relevance": 1, "practical_availability": 2}
+      ],
+      "counterfactual_mechanism": "inflation",
+      "gates": []
+    },
+    {
       "version": "1.0.0",
       "methodology_version": "hypotheses/1.0.0",
       "status": "active",

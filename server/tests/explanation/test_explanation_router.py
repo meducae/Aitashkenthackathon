@@ -172,10 +172,35 @@ def test_runs_stored_before_factor_positions_keep_their_order(
     assert [f["factor"] for f in legacy.json()["factors"]] == names[::-1]
 
 
+def test_stored_runs_are_listed_newest_first(client, users, world_snapshot: str) -> None:  # type: ignore[no-untyped-def]
+    users.login(client, ["analyst"])
+    first = client.post(EXPLAIN, json=_body()).json()
+    second = client.post(EXPLAIN, json=_body(entity_id=None, price_type="retail_shelf")).json()
+    page = client.get(EXPLAIN, params={"dataset_id": TRUTH.dataset_id, "limit": 100})
+    assert page.status_code == 200, page.text
+    body = page.json()
+    ids = [row["id"] for row in body["items"]]
+    assert ids.index(second["id"]) < ids.index(first["id"])  # newest first
+    assert body["total"] >= 2 and body["limit"] == 100
+    row = body["items"][ids.index(first["id"])]
+    assert (row["product_key"], row["entity_id"], row["entity_label"]) == (
+        first["product_key"],
+        TRUTH.idiosyncratic_entity,
+        first["entity_label"],
+    )
+    assert (row["event_start"], row["event_end"]) == (first["event_start"], first["event_end"])
+    assert row["observed_change_pct"] == first["observed_change_pct"]
+    assert row["data_class"] == "synthetic_evaluation" and row["dataset_id"] == TRUTH.dataset_id
+    assert body["items"][ids.index(second["id"])]["entity_id"] is None  # the market series
+    assert client.get(EXPLAIN, params={"dataset_id": "nope"}).json()["total"] == 0
+    assert client.get(EXPLAIN, params={"limit": 0}).status_code == 422
+
+
 def test_explanation_needs_market_read(client, users, world_snapshot: str) -> None:  # type: ignore[no-untyped-def]
     users.login(client, [])
     assert client.post(EXPLAIN, json=_body()).status_code == 403
     assert client.get(f"{EXPLAIN}/{uuid.uuid4()}").status_code == 403
+    assert client.get(EXPLAIN).status_code == 403  # the stored-runs list too
 
 
 @pytest.mark.parametrize(

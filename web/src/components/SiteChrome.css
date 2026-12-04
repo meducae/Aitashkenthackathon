@@ -95,7 +95,7 @@ html:has(main.public-light) .site-footer a {
 
 .public-light .eyebrow::before {
   border: 0;
-  border-radius: 1px;
+  border-radius: var(--tz-radius-none);
   background: var(--tz-color-cta);
 }
 

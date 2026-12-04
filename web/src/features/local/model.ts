@@ -128,6 +128,51 @@ export function parseObservations(result: AnalyticResult | undefined): DistrictO
   return out
 }
 
+/** One observed week of a regional series as the regions endpoint lists it (its `periods` table), oldest first. */
+export interface RegionPeriod {
+  period: string
+  /** The day the source published it, when the service gives it. */
+  sourceDay: string | null
+  /** How many regions have a value that week. */
+  unitsWithData: number | null
+}
+
+/** The observed weeks of the regions endpoint's `periods` table, oldest first; none without it. */
+export function regionPeriods(result: AnalyticResult | undefined): RegionPeriod[] {
+  const table = result?.tables?.find((t) => t.name === 'periods')
+  if (!table) return []
+  const r = reader(table)
+  return table.rows
+    .map((row) => ({ period: asText(r.get(row, 'period')) ?? '', sourceDay: asText(r.get(row, 'source_day')), unitsWithData: asInt(r.get(row, 'units_with_data')) }))
+    .filter((p) => p.period)
+    .sort((a, b) => (a.period < b.period ? -1 : a.period > b.period ? 1 : 0))
+}
+
+/** A series' value per period (the service's exact text) with the unit its table states. */
+export function seriesValues(result: AnalyticResult | undefined): Map<string, { value: string; unit: string | null }> {
+  const table = result?.tables?.find((t) => t.name === 'series') ?? result?.tables?.[0]
+  const out = new Map<string, { value: string; unit: string | null }>()
+  if (!table) return out
+  const r = reader(table)
+  const unit = r.unit('value')
+  for (const row of table.rows) {
+    const period = asText(r.get(row, 'period'))
+    const value = asDecimal(r.get(row, 'value'))
+    if (period && value) out.set(period, { value, unit })
+  }
+  return out
+}
+
+/**
+ * The series' largest weekly |change| in per cent, as the service states it (fact `series_change_pct_abs_max`, every
+ * period at the asked level), or null without it: the fixed bound of every change scale (decision 65).
+ */
+export function seriesChangeBound(result: AnalyticResult | undefined): number | null {
+  const value = result?.facts?.find((f) => f.name === 'series_change_pct_abs_max')?.value
+  const n = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : Number.NaN
+  return Number.isFinite(n) && n > 0 ? n : null
+}
+
 /** Observed periods, oldest first. */
 export function periodsOf(rows: readonly DistrictObservation[]): string[] {
   return [...new Set(rows.map((r) => r.period))].sort()

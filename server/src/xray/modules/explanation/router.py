@@ -6,17 +6,21 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import Field
 from sqlalchemy import Connection
 
+from xray.contracts.analytics import StrictModel
 from xray.contracts.dna import (
     CompetitorsQuery,
     DistrictObservationsQuery,
     ExplanationOut,
     ExplanationRequest,
+    ExplanationSummaryOut,
     MarketsQuery,
 )
 from xray.contracts.results import AnalyticResult
 from xray.core.db import DB
+from xray.core.schemas import Page
 from xray.modules.explanation import service
 from xray.modules.explanation.local_markets import (
     district_competitors,
@@ -38,6 +42,26 @@ def create_explanation(
     conn: Connection = DB,
 ) -> ExplanationOut:
     return service.create(conn, ctx, req, principal.user_id)
+
+
+class ExplanationListQuery(StrictModel):
+    dataset_id: str | None = None
+    product_key: str | None = None
+    limit: int = Field(default=20, ge=1, le=100)
+    offset: int = Field(default=0, ge=0)
+
+
+@router.get(
+    "/price-explanations",
+    response_model=Page[ExplanationSummaryOut],
+    summary="Stored price explanations, newest first (read-only)",
+)
+def list_explanations(
+    q: Annotated[ExplanationListQuery, Query()],
+    _: Principal = Depends(require("market.read")),
+    conn: Connection = DB,
+) -> Page[ExplanationSummaryOut]:
+    return service.list_runs(conn, q.dataset_id, q.product_key, q.limit, q.offset)
 
 
 @router.get(

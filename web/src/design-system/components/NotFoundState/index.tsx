@@ -12,7 +12,8 @@ export interface NotFoundStateProps {
   backLabel: ReactNode;
   title?: ReactNode;
   description?: ReactNode;
-  headingLevel?: 2 | 3;
+  /** 1 when the 404 is the whole page (a record route), so the page keeps one h1. */
+  headingLevel?: 1 | 2 | 3;
   className?: string;
 }
 

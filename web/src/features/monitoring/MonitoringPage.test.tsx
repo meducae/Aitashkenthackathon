@@ -8,11 +8,17 @@ import '../../design-system/testing/render'
 import { RATES, REQUIREMENTS, dataset, seriesResult } from '../goods/fixtures.test-helpers'
 import { DATASETS, episode, signal } from '../uzex/fixtures.test-helpers'
 import { installLayoutStubs } from '../uzex/testEnv.test-helpers'
+import { TopbarSlotContext } from '../../workspace/topbarSlot'
 import MonitoringPage from './MonitoringPage'
 
 // The 3D market map has its own tests (features/local/spatial); here its no-WebGL fallback would add a table and
 // requests of its own to the page under test.
 vi.mock('../local/spatial/LazyMonitoringMap3D', () => ({ LazyMonitoringMap3D: () => null }))
+// The ticker is tested on its own; here only where it is placed.
+vi.mock('../ticker/MarketTicker', () => ({
+  MarketTickerStandalone: ({ placement = 'page' }: { placement?: string }) => <p data-testid={`ticker-${placement}`}>Bozor tikeri</p>,
+}))
+vi.mock('../local/spatial/WeekStrip', () => ({ default: () => null }))
 
 const permissions = new Set<string>()
 vi.mock('../../app/auth', () => ({ useAuth: () => ({ can: (p: string) => permissions.has(p) }) }))
@@ -122,6 +128,46 @@ const routes: Handler = (url) => {
     // The catalogue (no product filter) and a product's datasets (ProductDynamics) come from the same endpoint.
     return { body: url.searchParams.get('product_id') ? [QUOTES, NARXSTAT] : [QUOTES, NARXSTAT] }
   }
+  if (p.endsWith('/surveillance/events')) return { body: { items: [], total: 0, limit: 5, offset: 0 } }
+  if (p.endsWith('/surveillance/movers')) {
+    return {
+      body: {
+        dataset_id: url.searchParams.get('dataset_id'),
+        data_class: 'observed_public',
+        as_of: '2026-12-02',
+        scope: 'all',
+        scope_label: 'Barcha birja shartnomalari',
+        scope_basis: 'Joriy oynadagi barcha shartnomalar',
+        window: { from_date: null, to_date: null, basis: 'Oxirgi ikki savdo kuni' },
+        ranked: 0,
+        left_out: 0,
+        guarded: 0,
+        rises: [],
+        falls: [],
+      },
+    }
+  }
+  if (p.endsWith('/surveillance/summary')) {
+    const basket = url.searchParams.get('scope') === 'social_basket'
+    return {
+      body: {
+        dataset_id: url.searchParams.get('dataset_id'),
+        data_class: 'observed_public',
+        snapshot_id: 'snp_1',
+        run_id: 'run_1',
+        as_of: '2026-12-02',
+        scope: basket ? 'social_basket' : 'all',
+        scope_label: basket ? 'Ijtimoiy savat' : 'Barcha birja shartnomalari',
+        scope_basis: basket ? 'VMQ-716, 1-ilova: muhim tovarlar reyestri' : 'Joriy oynadagi barcha shartnomalar',
+        products: basket ? 4 : 30,
+        series: basket ? 12 : 554,
+        counts: [
+          { key: 'events_open', label: 'Ochiq hodisalar', unit: 'event', value: basket ? 2 : 9 },
+          { key: 'data_limits', label: 'Maʼlumot cheklovlari', unit: 'row', value: basket ? 40 : 498 },
+        ],
+      },
+    }
+  }
   if (p.endsWith('/observations/regions')) return { body: REGIONS }
   if (p.endsWith('/observations/series')) return { body: seriesResult() }
   if (p.endsWith('/sources/data-freshness')) return { body: DATA_FRESHNESS }
@@ -191,9 +237,8 @@ describe('MonitoringPage', () => {
       'Ochiq tekshiruvlar',
       'Kechikkan manbalar',
     ])
-    // The high tier's count from its own one-row page; the leads page gives the total under it.
+    // The high tier's count from its own one-row page (the unfiltered signal total is never shown, directive 12 §5.1).
     await waitFor(() => expect(within(strip).getByText('3')).toBeTruthy())
-    expect(await within(strip).findByText('Jami signallar: 40')).toBeTruthy()
     const high = calls.find((u) => u.pathname.endsWith('/surveillance/signals') && u.searchParams.get('tier') === 'high')!
     expect(high.searchParams.get('limit')).toBe('1')
     expect(within(strip).getByText('2')).toBeTruthy()
@@ -276,7 +321,7 @@ describe('MonitoringPage', () => {
     expect(plain(within(map).getByText(/o‘rniga Shakar ko‘rsatilmoqda/).textContent)).toBe(
       'beef~00000000 o‘rniga Shakar ko‘rsatilmoqda; havola shunga yangilandi.',
     )
-    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('?product=sugar%7E25740219'))
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('?product_key=sugar%7E25740219'))
     // The notice stays after the rewrite; only the shown product is ever requested.
     expect(within(map).getByText('Havoladagi mahsulot bu to‘plamda yo‘q')).toBeTruthy()
     const keys = calls.filter((u) => u.pathname.endsWith('/observations/regions')).map((u) => u.searchParams.get('product_key'))
@@ -350,6 +395,160 @@ describe('MonitoringPage', () => {
     )
   })
 
+  it('keeps a sample-mode link after its legacy keys are migrated (the map used to drop it): the sample, still labelled', async () => {
+    const calls = stubApi(routes)
+    renderAt('/monitoring?dataset=uzex_registry_sample&eval=1')
+    // The terminal state rewrites the legacy keys; the page reads the rewritten ones as the same selection.
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('?dataset_id=uzex_registry_sample&origin=synthetic'))
+    expect(await screen.findAllByText('Namuna maʼlumot')).not.toHaveLength(0)
+    await waitFor(() =>
+      expect(calls.filter((u) => u.pathname.endsWith('/price-episodes')).at(-1)?.searchParams.get('dataset_id')).toBe('uzex_registry_sample'),
+    )
+    expect(calls.some((u) => u.pathname.endsWith('/price-episodes') && u.searchParams.get('dataset_id') === 'uzex_sugar')).toBe(false)
+  })
+
+  it('opens map-first: the selection, then the map with the investigation queue beside it, and the rest under «Batafsil»', async () => {
+    stubApi(routes)
+    renderAt('/monitoring')
+    const map = await screen.findByRole('region', { name: 'Hududlar xaritasi' })
+    const queue = await screen.findByRole('region', { name: 'Tekshiruv navbati' })
+    const details = screen.getByRole('region', { name: 'Batafsil' })
+    // The rule signals with their cases stay under «Batafsil».
+    expect(details.contains(await screen.findByRole('region', { name: 'Tekshiruv ustuvorliklari' }))).toBe(true)
+    const selection = screen.getByRole('group', { name: 'Tanlov' })
+    const before = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(before(selection, map)).toBe(true)
+    expect(before(map, queue) && !details.contains(queue)).toBe(true)
+    expect(before(queue, details)).toBe(true)
+    // The market panels, the market watch and the episodes sit under «Batafsil».
+    expect(details.contains(await screen.findByRole('region', { name: 'Hududlar bo‘yicha narx: Shakar' }))).toBe(true)
+    expect(details.contains(screen.getByRole('region', { name: 'Davom etayotgan o‘sish epizodlari' }))).toBe(true)
+  })
+
+  it('chooses the product and the region in the selection row, into the shared state the map and panels read', async () => {
+    const user = userEvent.setup()
+    const calls = stubApi(routes)
+    renderAt('/monitoring')
+    const selection = await screen.findByRole('group', { name: 'Tanlov' })
+    await user.click(within(selection).getByRole('button', { name: /Mahsulot/ }))
+    await user.click(await screen.findByRole('option', { name: 'Olma' }))
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('?product_key=apples%7E53b11850'))
+    await waitFor(() =>
+      expect(calls.filter((u) => u.pathname.endsWith('/observations/regions')).at(-1)?.searchParams.get('product_key')).toBe('apples~53b11850'),
+    )
+    await user.click(within(selection).getByRole('button', { name: /Hudud/ }))
+    await user.click(await screen.findByRole('option', { name: 'Toshkent shahri' }))
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('?product_key=apples%7E53b11850&region=1726'))
+    // The chosen series opens in the price terminal with its region (directive 14 §9).
+    const href = new URL(within(selection).getByRole('link', { name: 'Narx terminalida ochish' }).getAttribute('href')!, 'http://x')
+    expect(href.pathname).toBe('/grafik')
+    expect(Object.fromEntries(href.searchParams)).toEqual({
+      product_key: 'apples~53b11850',
+      region: '1726',
+      dataset_id: 'narxstat_weekly',
+      price_type: 'average_market',
+    })
+  })
+
+  it('states the main observation for the chosen region: its value and unit, the change, cadence, date and source', async () => {
+    stubApi(routes)
+    renderAt('/monitoring?region=1726')
+    const obs = await screen.findByRole('region', { name: 'Asosiy kuzatuv' })
+    const text = plain(obs.textContent ?? '')
+    expect(text).toContain('Shakar · Toshkent shahri')
+    expect(text).toMatch(/15 913 136 so‘m\/t/)
+    expect(text).toContain('16.11.2026 ga nisbatan')
+    expect(text).toContain('Haftalik · 23 noy · ')
+  })
+
+  it('never shows the previous product’s value under the new name while the new one loads', async () => {
+    const user = userEvent.setup()
+    let release!: () => void
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    stubApi(async (url) => {
+      if (url.pathname.endsWith('/observations/regions') && url.searchParams.get('product_key') === 'apples~53b11850') await held
+      return routes(url)
+    })
+    renderAt('/monitoring?region=1726')
+    expect(await screen.findByRole('region', { name: 'Asosiy kuzatuv' })).toBeTruthy()
+    const selection = screen.getByRole('group', { name: 'Tanlov' })
+    await user.click(within(selection).getByRole('button', { name: /Mahsulot/ }))
+    await user.click(await screen.findByRole('option', { name: 'Olma' }))
+    // The old figure is gone while the new product loads; only a labelled skeleton stands in.
+    expect(await screen.findByRole('status', { name: 'Olma: kuzatuv yuklanmoqda' })).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Asosiy kuzatuv' })).toBeNull()
+    release()
+    const obs = await screen.findByRole('region', { name: 'Asosiy kuzatuv' })
+    expect(plain(obs.textContent ?? '')).toContain('Olma · Toshkent shahri')
+  })
+
+  it('never carries another context’s keys to the price terminal: the sample mode or an enterprise stay behind', async () => {
+    stubApi(routes)
+    renderAt('/monitoring?eval=1&entity=E1')
+    const link = await within(await screen.findByRole('group', { name: 'Tanlov' })).findByRole('link', { name: 'Narx terminalida ochish' })
+    const params = new URL(link.getAttribute('href')!, 'http://x').searchParams
+    expect(params.get('product_key')).toBe('sugar~25740219')
+    expect(params.has('origin')).toBe(false)
+    expect(params.has('entity')).toBe(false)
+  })
+
+  it('states the scope’s counts with their units under the map, and the scope chosen there drives the counts and the queue', async () => {
+    const user = userEvent.setup()
+    const calls = stubApi(routes)
+    renderAt('/monitoring')
+    const line = await screen.findByRole('region', { name: 'Qamrov' })
+    await waitFor(() => expect(plain(line.textContent ?? '')).toContain('Ochiq hodisalar9 hodisa'))
+    expect(plain(line.textContent ?? '')).toContain('Maʼlumot cheklovlari498 qator')
+    expect(plain(line.textContent ?? '')).toContain('Barcha birja shartnomalari: Joriy oynadagi barcha shartnomalar · 02.12.2026 holatiga')
+    expect(within(line).getByRole('button', { name: 'Barcha birja shartnomalari' }).getAttribute('aria-pressed')).toBe('true')
+    await user.click(within(line).getByRole('button', { name: 'Ijtimoiy savat' }))
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toContain('scope=social_basket'))
+    await waitFor(() => expect(plain(line.textContent ?? '')).toContain('Ochiq hodisalar2 hodisa'))
+    const last = (path: string) => calls.filter((u) => u.pathname.endsWith(path)).at(-1)!
+    expect(last('/surveillance/summary').searchParams.get('scope')).toBe('social_basket')
+    await waitFor(() => expect(last('/surveillance/events').searchParams.get('scope')).toBe('social_basket'))
+    expect(screen.queryByText(/Jami signallar/)).toBeNull()
+  })
+
+  it('puts the market ticker in the shell’s top bar, and keeps a copy under it for phones (the user’s order)', async () => {
+    stubApi(routes)
+    const slot = document.createElement('div')
+    document.body.append(slot)
+    try {
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      render(
+        <QueryClientProvider client={client}>
+          <TopbarSlotContext.Provider value={slot}>
+            <MemoryRouter initialEntries={['/monitoring']}>
+              <MonitoringPage />
+            </MemoryRouter>
+          </TopbarSlotContext.Provider>
+        </QueryClientProvider>,
+      )
+      await waitFor(() => expect(slot.querySelector('[data-testid="ticker-topbar"]')).not.toBeNull())
+      // The page's own copy is the phones' (its wrapper hides it from 768 px up).
+      expect(await screen.findByTestId('ticker-page')).toBeTruthy()
+    } finally {
+      slot.remove()
+    }
+  })
+
+  it('shows the administrator a calm note instead of a 403 card: no queue or summary request without signals.read', async () => {
+    permissions.delete('signals.read')
+    const calls = stubApi(routes)
+    renderAt('/monitoring')
+    const queue = await screen.findByRole('region', { name: 'Tekshiruv navbati' })
+    expect(within(queue).getByText('Signallar navbati Tahlilchi, Tergovchi va Nazoratchi rollari uchun.')).toBeTruthy()
+    const line = await screen.findByRole('region', { name: 'Qamrov' })
+    expect(within(line).getByText('Qamrov hisoblari Tahlilchi, Tergovchi va Nazoratchi rollari uchun.')).toBeTruthy()
+    expect(screen.queryByText(/ruxsatingiz yo‘q/)).toBeNull()
+    // The exchange movers need market data only, and are still asked.
+    await waitFor(() => expect(calls.some((u) => u.pathname.endsWith('/surveillance/movers'))).toBe(true))
+    expect(calls.some((u) => /\/surveillance\/(events|summary)$/.test(u.pathname))).toBe(false)
+  })
+
   it('never shows the previous dataset’s rows or totals as the next one’s while it loads', async () => {
     const user = userEvent.setup()
     const cement = { ...DATASETS.find((d) => d.dataset_id === 'uzex_sugar')!, dataset_id: 'uzex_cement', label: 'Sement savdolari' }
@@ -366,16 +565,13 @@ describe('MonitoringPage', () => {
       return routes(url)
     })
     renderAt('/monitoring')
-    const strip = screen.getByLabelText('Monitoring holati')
     expect(await screen.findByRole('table', { name: 'Davom etayotgan o‘sish epizodlari' })).toBeTruthy()
-    expect(await within(strip).findByText('Jami signallar: 40')).toBeTruthy()
 
     await user.click(screen.getByRole('button', { name: /Kuzatuv to‘plami/ }))
     await user.click(await screen.findByRole('option', { name: 'Sement savdolari' }))
     // While the cement pages load, the sugar rows, leads and totals are gone, not relabelled.
     await waitFor(() => expect(screen.queryByRole('table', { name: 'Davom etayotgan o‘sish epizodlari' })).toBeNull())
     expect(screen.queryByRole('list', { name: 'Ustuvor signallar' })).toBeNull()
-    expect(within(strip).queryByText('Jami signallar: 40')).toBeNull()
 
     release()
     expect(await screen.findByText('Maʼlumot oxirida davom etayotgan o‘sish epizodi yo‘q.')).toBeTruthy()

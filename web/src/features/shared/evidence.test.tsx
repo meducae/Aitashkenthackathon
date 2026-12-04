@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import '../../design-system/testing/render'
 import { AsOf } from './AsOf'
-import { checkRow, checkValue, episodeEvidence } from './evidence'
+import { checkRow, checkValue, episodeEvidence, versionNumber } from './evidence'
 import { EvidencePanel } from './EvidencePanel'
 import type { FreshnessOut, LineageOut } from './sourcesApi'
 
@@ -73,7 +73,8 @@ describe('evidence', () => {
       ['2024-07-19', 'before', 344, 'match'],
       ['2024-07-22', 'end', 342, 'mismatch'],
     ])
-    expect(ev.formula).toBe('R = 100 × (13265000 / 13260000 − 1) = 0.04%')
+    // Labelled as the episode's total, so it is not read as the page's one-day move.
+    expect(ev.formula).toBe('Epizod jami R, 19.07.2024 → 22.07.2024: R = 100 × (13265000 / 13260000 − 1) = 0.04%')
     expect(ev.method).toEqual({ id: 'price_episode', version: 'price_episode v2' })
   })
 
@@ -96,8 +97,18 @@ describe('evidence', () => {
     expect(within(panel).getByText('Manba qatori mos kelmaydi')).toBeTruthy()
     expect(within(panel).getByText(/mos emas: xom/)).toBeTruthy()
     expect(within(panel).getByText('R = 100 × (13265000 / 13260000 − 1) = 0.04%', { exact: false })).toBeTruthy()
+    // The rule version is its number; the full method id and version are in the tooltip.
+    const version = within(panel).getByText('qoida versiyasi price_episode v2')
+    expect(version.getAttribute('title')).toBe('price_episode@price_episode v2')
     // The row's own source URL is shown as the source link, not repeated in the raw row text.
     expect(panel.textContent).not.toMatch(/manba=https/)
+  })
+})
+
+describe('versionNumber', () => {
+  it('keeps the number of a model version and leaves a plain version as it is', () => {
+    expect(versionNumber('market_dna/1.1.0')).toBe('1.1.0')
+    expect(versionNumber('3')).toBe('3')
   })
 })
 

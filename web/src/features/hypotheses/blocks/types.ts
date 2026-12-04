@@ -40,8 +40,10 @@ export interface ExpectedEndPoint {
   residualZ?: number | null
   baseDate?: string | null
   endDate?: string | null
-  /** The model's name and version, as the engine reports it. */
+  /** The model's Uzbek name and version («Narx izohi modeli 1.1.0»). */
   model?: string | null
+  /** The model's raw kind/version, for a tooltip only. */
+  modelRef?: string | null
   /**
    * The model's training: it ends at the base period (`end`) and covers `periods` grid periods before it. No start is
    * served: the reference's fit_window.start is the event's own baseline, not where training begins (xray-dna).

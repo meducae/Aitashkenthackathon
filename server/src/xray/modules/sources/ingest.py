@@ -446,7 +446,9 @@ def _parse(
         contract_id = _query_value(row.origin_ref, "contractid") or (parts[1] if len(parts) > 1 else "")
         if not contract_id.isdigit():
             raise UnprocessableData("Monitoring sahifasi shartnoma raqamisiz.", code="contract_id_missing")
-        return uzex.parse_monitoring_html(data, contract_id, row.origin_ref, contracts)
+        # a file uploaded without its page URL still names its contract: its rows cite that contract's page
+        page = row.origin_ref or uzex.monitoring_page(contract_id)
+        return uzex.parse_monitoring_html(data, contract_id, page, contracts)
     if kind == "contracts_html":
         return uzex.parse_contracts_html(data)
     if kind == "deals_html":

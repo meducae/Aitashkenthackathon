@@ -42,7 +42,8 @@ beforeEach(() => {
   window.localStorage.clear()
 })
 
-const mascotIn = (el: ParentNode) => el.querySelector('[data-mascot-state]')?.getAttribute('data-mascot-state') ?? null
+/** Mezon in either form (the voxel robot or the optical instrument), if any is shown. */
+const mascotIn = (el: ParentNode) => el.querySelector('[data-mascot-state], [data-mezon-state]')
 afterEach(() => vi.unstubAllGlobals())
 
 /** A link that navigates inside the open page (the router keeps the page mounted). */
@@ -107,7 +108,7 @@ describe('SimulatorPage (recorded calibrated run)', () => {
     expect(calls.filter(isDay).map((c) => c.url.pathname.split('/').at(-1))).toEqual(expect.arrayContaining(['results', 'compare']))
     expect(screen.getAllByText('Simulyatsiya natijasi — kuzatuv emas').length).toBeGreaterThan(0)
 
-    // Mezon guides the editor and a run's wait, never the charts of a finished run.
+    // Mezon sits only beside «Dalilni ochish» (decision 74): never on the simulator.
     expect(mascotIn(document)).toBeNull()
     // The signed difference takes the market's up or down colour by its sign.
     const natija = screen.getByRole('region', { name: 'Natija' })
@@ -196,15 +197,13 @@ describe('SimulatorPage (recorded calibrated run)', () => {
     renderPage()
     fireEvent.click(await screen.findByRole('button', { name: 'Ssenariy muharriri' }))
     const drawer = await screen.findByRole('dialog', { name: 'Ssenariy muharriri' })
-    // The simulation guide: Mezon beside the first-use hint, idle while the analyst edits.
+    // The simulation guide: the first-use hint, without Mezon.
     const guide = within(drawer).getByRole('region', { name: 'Ssenariy qanday ishlaydi' })
-    expect(mascotIn(guide)).toBe('idle')
+    expect(mascotIn(guide)).toBeNull()
     const form = await screen.findByRole('form', { name: 'Ssenariy muharriri' })
     fireEvent.click(within(form).getByRole('button', { name: 'Tekshirish va saqlash' }))
     const issue = REC.scenarioInvalid.validation!.issues[0]
     expect(await within(form).findByText(issue.message_uz)).toBeTruthy()
-    // The server rejected the scenario: Mezon warns.
-    expect(mascotIn(guide)).toBe('warning')
     expect(within(form).queryByRole('button', { name: 'Ishga tushirish' })).toBeNull()
     await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url.pathname.endsWith('/simulation/scenarios'))).toBe(true))
     const posted = calls.find((c) => c.method === 'POST' && c.url.pathname.endsWith('/simulation/scenarios'))!.body as { products: string[] }
@@ -340,7 +339,7 @@ describe('SimulatorPage (recorded calibrated run)', () => {
     expect(mascotIn(drawer)).toBeNull()
   })
 
-  it('shows Mezon presenting beside a running run’s progress, and no results yet', async () => {
+  it('shows a running run’s progress without Mezon, and no results yet', async () => {
     permissions.add('simulation.run')
     const running = {
       ...REC.runs,
@@ -353,48 +352,8 @@ describe('SimulatorPage (recorded calibrated run)', () => {
     const line = await screen.findByText(/Hisoblanmoqda: ssenariy va bazaviy hisob/)
     const status = line.closest('[role="status"]') as HTMLElement
     expect(within(status).getByRole('progressbar', { name: 'Hisob jarayoni' })).toBeTruthy()
-    expect(mascotIn(status)).toBe('presenting')
+    expect(mascotIn(document)).toBeNull()
     expect(screen.queryByRole('group', { name: 'Hisoblangan holatlarni ijro etish' })).toBeNull()
-    // One Mezon at a time: while the editor drawer is open, its guide has it.
-    fireEvent.click(screen.getByRole('button', { name: 'Ssenariy muharriri' }))
-    const drawer = await screen.findByRole('dialog', { name: 'Ssenariy muharriri' })
-    expect(mascotIn(drawer)).toBe('idle')
-    expect(mascotIn(status)).toBeNull()
-    fireEvent.click(within(drawer).getByRole('button', { name: /yopish$/i }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(mascotIn(status)).toBe('presenting')
-  })
-
-  it('thinks while the server checks the scenario, then warns on its rejection', async () => {
-    permissions.add('simulation.run')
-    stubApi()
-    const served = globalThis.fetch
-    let release = () => {}
-    const held = new Promise<void>((resolve) => {
-      release = resolve
-    })
-    vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
-      const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase()
-      if (method === 'POST' && url.includes('/simulation/scenarios')) await held
-      return served(input, init)
-    })
-    renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: 'Ssenariy muharriri' }))
-    const drawer = await screen.findByRole('dialog', { name: 'Ssenariy muharriri' })
-    const guide = within(drawer).getByRole('region', { name: 'Ssenariy qanday ishlaydi' })
-    const form = await screen.findByRole('form', { name: 'Ssenariy muharriri' })
-    fireEvent.click(within(form).getByRole('button', { name: 'Tekshirish va saqlash' }))
-    await waitFor(() => expect(mascotIn(guide)).toBe('thinking'))
-    release()
-    expect(await within(form).findByText(REC.scenarioInvalid.validation!.issues[0].message_uz)).toBeTruthy()
-    expect(mascotIn(guide)).toBe('warning')
-    // Closed and opened again, the editor starts afresh: no stale warning.
-    fireEvent.click(within(drawer).getByRole('button', { name: /yopish$/i }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    fireEvent.click(screen.getByRole('button', { name: 'Ssenariy muharriri' }))
-    const again = await screen.findByRole('dialog', { name: 'Ssenariy muharriri' })
-    expect(mascotIn(within(again).getByRole('region', { name: 'Ssenariy qanday ishlaydi' }))).toBe('idle')
   })
 
   it('keeps the guide working when the browser refuses storage', async () => {

@@ -193,6 +193,19 @@ def test_price_csv_v1_1_events_need_a_note_and_its_source() -> None:
     assert partial.errors[0].code == "header"
 
 
+def test_split_seller_never_splits_at_a_decimal_comma_or_inside_brackets() -> None:
+    """2026-12-03: «2% азота) Ф/х "Турон"» and «5 H CHINA ENERGY ...» were read as sellers, split at the decimal comma
+    of 46,2% and 42,5. A comma inside brackets or between digits never separates a seller; the seller is then unknown."""
+    urea = 'Карбамид марка Б (в 50кг мешках, состав не меньше 46,2% азота) Ф/х "Турон"'
+    assert split_seller(urea) == (urea, "")
+    cement = (
+        "Композиционный портландцемент ЦЕМ II/B-K 42,5 H CHINA ENERGY INTERNATIONAL GROUP SAMARKAND CEMENT"
+    )
+    assert split_seller(cement) == (cement, "")
+    # a separating comma after the brackets still works
+    assert split_seller("Карбамид (46,2% азота), Ф/х Турон") == ("Карбамид (46,2% азота)", "Ф/х Турон")
+
+
 def test_split_seller_and_units() -> None:
     assert split_seller("Сахар ТС-2, ООО «ANGREN SHAKAR»")[1].endswith("ANGREN SHAKAR»")
     # a legal form after the name (uzex.uz monitoring pages of 2026-12-03): the name before it, never the bare form

@@ -113,7 +113,8 @@ function LayerValuesMap({ layer, query, title, dataClass, tableLayout, selected,
         tableLayout={tableLayout}
         selectWithoutValue
         scale={diverging ? 'diverging' : 'sequential'}
-        missingLabel={layer.missing.label}
+        bound={diverging && shown.domain?.scope === 'series' ? shown.domain.max : null}
+        missingLabel={shown.status === 'unavailable' ? 'faqat tuman darajasida' : layer.missing.label}
         notes={[layer.method, diverging ? `${scope} Nol o‘rtadagi rangda.` : scope]}
         changeColumn={!diverging}
         hovered={hovered}

@@ -22,5 +22,4 @@
   color: var(--tz-color-primary);
   border: var(--tz-border-width) solid var(--tz-color-border-strong);
   border-radius: var(--tz-radius-md);
-  box-shadow: var(--tz-shadow-overlay);
 }

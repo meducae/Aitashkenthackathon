@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -23,6 +24,8 @@ const judgesApi = vi.hoisted(() => ({ getJson: vi.fn() }))
 vi.mock('../api/client', async (importOriginal) => ({ ...(await importOriginal<typeof import('../api/client')>()), getJson: judgesApi.getJson }))
 const loader = vi.hoisted(() => ({ preloadWorkspace: vi.fn(async () => undefined) }))
 vi.mock('../app/workspaceLoader', () => loader)
+const ticker = vi.hoisted(() => ({ prefetchMarketWatch: vi.fn(async () => undefined) }))
+vi.mock('../features/ticker/api', () => ticker)
 
 function open(state?: unknown) {
   const router = createMemoryRouter(
@@ -32,7 +35,11 @@ function open(state?: unknown) {
     ],
     { initialEntries: [{ pathname: '/kirish', state }] },
   )
-  render(<RouterProvider router={router} />)
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  )
   return router
 }
 
@@ -49,6 +56,7 @@ afterEach(() => {
   delete document.documentElement.dataset.reducedMotion
   localStorage.removeItem(RAIL_COLLAPSED_KEY)
   loader.preloadWorkspace.mockClear()
+  ticker.prefetchMarketWatch.mockClear()
   vi.useRealTimers()
 })
 
@@ -152,6 +160,13 @@ describe('LoginPage', () => {
     expect(loader.preloadWorkspace).not.toHaveBeenCalled()
     await signInAs(router)
     expect(loader.preloadWorkspace).toHaveBeenCalledTimes(1)
+  })
+
+  it('starts the first screen’s market read model during the exit once the sign-in grants market data (review R3)', async () => {
+    const router = open()
+    expect(ticker.prefetchMarketWatch).not.toHaveBeenCalled()
+    await signInAs(router)
+    await waitFor(() => expect(ticker.prefetchMarketWatch).toHaveBeenCalledTimes(1))
   })
 
   it('narrows the stage to a folded rail when the workspace keeps its rail folded', async () => {

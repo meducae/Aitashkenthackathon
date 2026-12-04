@@ -18,6 +18,12 @@ import styles from './HypothesesPage.module.css'
 
 const ORIGIN_UZ: Record<Origin, string> = { observed: 'kuzatilgan', synthetic: 'sintetik', simulated: 'simulyatsiya' }
 const REQUIRED = ['dataset_id', 'product_key', 'price_type'] as const
+/** The link's required parts by name, never the parameter codes (directive 14 §15). */
+const REQUIRED_UZ: Record<(typeof REQUIRED)[number], string> = {
+  dataset_id: 'ma’lumotlar to‘plami',
+  product_key: 'tovar',
+  price_type: 'narx turi',
+}
 
 export default function ReplayPage() {
   const [params] = useSearchParams()
@@ -45,7 +51,8 @@ export default function ReplayPage() {
           </Notice>
         ) : request === null ? (
           <Notice tone="info" title="Takrorlash uchun qator tanlanmagan">
-            Manzilda {missing.join(', ')} yo‘q: takrorlashni bozor hodisasidan yoki kuzatuvlar qatoridan oching.
+            Havolada {missing.map((k) => REQUIRED_UZ[k]).join(', ')} ko‘rsatilmagan: takrorlashni bozor hodisasidan yoki kuzatuvlar
+            qatoridan oching.
           </Notice>
         ) : (
           <Replay request={request} keys={keys} />

@@ -9,7 +9,7 @@ import { ApiProblem, problemMessage } from '../../api/client'
 import type { ObservationDatasetOut } from '../../api/generated/contracts'
 import { ErrorState, Skeleton } from '../../design-system/components'
 import { ResultLimitations } from '../shared/ResultLimitations'
-import { regionPriceType, useRegionObservations } from './api'
+import { useRegionObservations, useRegionPriceType } from './api'
 import { formatWeekUz } from './format'
 import { RegionMap } from './RegionMap'
 import { LinkNotice } from './RegionLevel'
@@ -29,13 +29,14 @@ export interface RepublicLevelProps {
 }
 
 export function RepublicLevel({ dataset, productKey, shortProduct, requestedPeriod, placeLines, head, onSelectRegion }: RepublicLevelProps) {
-  const priceType = regionPriceType(dataset)
+  // From the product's own listing: a product published by district only is never asked for region rows.
+  const { priceType, pending } = useRegionPriceType(dataset, productKey)
   const requested = useRegionObservations(dataset.dataset_id, productKey, priceType, requestedPeriod)
   // A week the link names that has no region rows: the newest week instead, said so.
   const emptyWeek = Boolean(requestedPeriod && requested.data && requested.data.rows.length === 0)
   const newest = useRegionObservations(dataset.dataset_id, productKey, emptyWeek ? priceType : null, null)
   const shown = emptyWeek ? newest : requested
-  const districtOnly = !priceType || (requested.error instanceof ApiProblem && requested.error.code === 'unknown_series')
+  const districtOnly = !pending && (!priceType || (requested.error instanceof ApiProblem && requested.error.code === 'unknown_series'))
 
   const rows = useMemo(() => shown.data?.rows ?? [], [shown.data])
   const week = shown.data ? weekName(rows, shown.data.period) : null
@@ -48,7 +49,9 @@ export function RepublicLevel({ dataset, productKey, shortProduct, requestedPeri
   const linkLines = placeLines
 
   let body: ReactNode
-  if (districtOnly) {
+  if (pending) {
+    body = <Skeleton shape="block" height="28rem" />
+  } else if (districtOnly) {
     body = (
       <>
         {linkLines.length ? <LinkNotice lines={linkLines} /> : null}
@@ -60,6 +63,7 @@ export function RepublicLevel({ dataset, productKey, shortProduct, requestedPeri
           dataClass={dataset.data_class}
           tableLayout="side"
           selectWithoutValue
+          missingLabel="faqat tuman darajasida"
         />
         <p className={styles.caption}>Manba bu mahsulotni hududlar bo‘yicha emas, faqat tumanlar bo‘yicha e’lon qiladi: hududni tanlang.</p>
       </>

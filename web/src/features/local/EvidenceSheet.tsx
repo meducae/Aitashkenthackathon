@@ -5,19 +5,22 @@
  * row has no observation id, the sheet says the source line is not available; it never shows one as available.
  */
 import type { UseQueryResult } from '@tanstack/react-query'
+import { useRef } from 'react'
+import { Focusable } from 'react-aria-components'
 import { problemMessage } from '../../api/client'
 import { Chart } from '../../charts/Chart'
-import { Notice, Skeleton } from '../../design-system/components'
+import { Notice, Skeleton, Tooltip } from '../../design-system/components'
 import { Icon } from '../../design-system/icons/Icon'
 import { Swap } from '../../design-system/motionPrimitives'
 import { formatDate } from '../../lib/format'
 import { HypothesisEntry, type CaseScope } from '../hypotheses/entry'
+import { Mezon, type MezonState } from '../mezon'
 import { DataClassBadge, SourceLink } from '../shared/DataClassBadge'
 import { isDataClass } from '../shared/dataClass'
 import { useLineages, type LineageOut } from '../shared/sourcesApi'
 import { decimalToNumber, decimalsEqual, subtractDecimal } from './decimal'
 import type { DistrictKey } from './districtIndex'
-import { DIRECTION_MARK, ROUNDING_RULE, changeSpoken, formatChange, exactText, sourceText, formatDayMonthUz, formatDayUz, formatPrice } from './format'
+import { DIRECTION_MARK, ROUNDING_RULE, changeSpoken, formatChange, exactText, formatDayMonthUz, formatDayUz, formatPrice } from './format'
 import { displayChange, displayValue, labelledIndices, publishedBasis, weeksBetween, type DisplayChange, type DistrictObservation } from './model'
 import styles from './Local.module.css'
 
@@ -37,6 +40,8 @@ export interface EvidenceSheetProps {
   series: readonly DistrictObservation[]
   period: string | null
   sourceUrl: string | null
+  /** A chart point chose a week: the same as the date strip (the map, the strip, the marker and the evidence follow). */
+  onSelectPeriod?: (period: string) => void
 }
 
 const BASIS_TEXT: Record<DisplayChange['basis'], string> = {
@@ -96,6 +101,23 @@ function SourceRow({ title, lineage, published }: { title: string; lineage: Line
   )
 }
 
+/**
+ * A difference as the sheet shows every difference: whole so‘m, half to even, through lib/format (formatChange), so the
+ * card and the sheet cannot disagree; the rule is stated once on the sheet. The service's exact text is on hover and
+ * keyboard focus. Stored values are not touched.
+ */
+function Rounded({ value, unit }: { value: string; unit: string }) {
+  return (
+    <Tooltip content={`Aniq: ${exactText(value)} ${unit}`}>
+      <Focusable>
+        <span className={styles.rounded} tabIndex={0}>
+          {formatChange(value)}
+        </span>
+      </Focusable>
+    </Tooltip>
+  )
+}
+
 interface RowCheckProps {
   current: LineageOut
   previous: LineageOut
@@ -120,14 +142,14 @@ function RowCheck({ current, previous, row, change }: RowCheckProps) {
         <>
           <Icon name="check-circle" size={16} /> Farq shu ikki manba satridan olingan: {current.line}-satr{' '}
           <span className={styles.mono}>{a![1]}</span> − {previous.line}-satr <span className={styles.mono}>{b![1]}</span> ={' '}
-          <span className={styles.mono}>{sourceText(change.value)}</span> {change.unit}.
+          <Rounded value={change.value} unit={change.unit} /> {change.unit}.
         </>
       ) : (
         <>
           <Icon name="warning" size={16} /> Manba satrlari xizmat farqiga mos kelmadi: {current.line}-satrda{' '}
           <span className={styles.mono}>{a?.[1] ?? row.publishedValue + ' topilmadi'}</span>, {previous.line}-satrda{' '}
           <span className={styles.mono}>{b?.[1] ?? row.previousPublishedValue + ' topilmadi'}</span>; xizmat farqi{' '}
-          <span className={styles.mono}>{sourceText(change.value)}</span> {change.unit}.
+          <Rounded value={change.value} unit={change.unit} /> {change.unit}.
         </>
       )}
     </p>
@@ -147,9 +169,11 @@ interface SeriesChartProps {
   period: string | null
   unit: string
   label: string
+  /** A point chose its week (the date strip's handler): the map, the strip, the marker and the evidence follow. */
+  onSelectPeriod?: (period: string) => void
 }
 
-function SeriesChart({ series, published, period, unit, label }: SeriesChartProps) {
+function SeriesChart({ series, published, period, unit, label, onSelectPeriod }: SeriesChartProps) {
   const points = series.map((r) => {
     const day = r.sourceDate ?? r.period
     return { day, time: Date.parse(`${day}T00:00:00Z`), period: r.period, value: displayValue(r, published).value }
@@ -162,15 +186,28 @@ function SeriesChart({ series, published, period, unit, label }: SeriesChartProp
     if (prev && weeksBetween(prev.period, series[i].period) > 1) data.push({ value: [(points[i - 1].time + p.time) / 2, '-'] })
     const selected = p.period === period
     data.push({
+      period: p.period,
       value: [p.time, decimalToNumber(p.value)],
       symbolSize: selected ? 12 : 7,
       label: selected ? { show: true, position: 'top', formatter: () => formatPrice(p.value) } : undefined,
       tooltip: { formatter: () => `${formatDayUz(p.day)}: ${formatPrice(p.value)} ${unit}` },
     })
   })
+  // The chosen week's marker: a dashed line at its day, besides the larger, labelled point.
+  const selectedTime = points.find((p) => p.period === period)?.time ?? null
   return (
     <Chart
       height={200}
+      events={
+        onSelectPeriod
+          ? {
+              click: (params) => {
+                const picked = (params as { data?: { period?: string } }).data?.period
+                if (picked) onSelectPeriod(picked)
+              },
+            }
+          : undefined
+      }
       ariaLabel={`${label}: ${points.map((p) => `${formatDayMonthUz(p.day)} ${formatPrice(p.value)}`).join(', ')} ${unit}`}
       deps={[points.map((p) => `${p.day}:${p.value}`).join('|'), period, unit]}
       notMerge
@@ -212,7 +249,19 @@ function SeriesChart({ series, published, period, unit, label }: SeriesChartProp
             showSymbol: true,
             symbolSize: 7,
             connectNulls: false,
+            cursor: onSelectPeriod ? 'pointer' : 'default',
             label: { color: theme.text },
+            markLine:
+              selectedTime === null
+                ? undefined
+                : {
+                    silent: true,
+                    symbol: 'none',
+                    animation: false,
+                    label: { show: false },
+                    lineStyle: { color: theme.roles.primary, type: 'dashed', width: 1 },
+                    data: [{ xAxis: selectedTime }],
+                  },
             data,
           },
         ],
@@ -280,17 +329,31 @@ export function EvidenceSheet({
   series,
   period,
   sourceUrl,
+  onSelectPeriod,
 }: EvidenceSheetProps) {
   // Both rows behind the change (shared lineage cache with the other evidence screens).
   const ids = row?.observationId ? [row.observationId, ...(row.previousObservationId ? [row.previousObservationId] : [])] : []
   const [lineage, previousLineage] = useLineages(datasetId, ids) as [UseQueryResult<LineageOut>?, UseQueryResult<LineageOut>?]
+  const sourcesRef = useRef<HTMLElement>(null)
 
   if (!district) {
     return (
       <div className={styles.sheetEmpty}>
+        <Mezon size="compact" state="kutish" />
         <p>Tumanni xaritada yoki jadvalda tanlang: qiymat, oldingi kuzatuvdan o‘zgarish va manba satri shu yerda ochiladi.</p>
       </div>
     )
+  }
+
+  // Mezon (decision 74): «tanlash» once a district is chosen, «dalil tayyor» only when the chosen week's source row has
+  // loaded with real data, «kutish» otherwise (no row that week, no source row to read, an error). Its «Dalilni ochish»
+  // brings the source rows into view and focus.
+  const mezon: MezonState = !row?.observationId ? 'kutish' : lineage?.data ? 'dalil_tayyor' : lineage?.isError ? 'kutish' : 'tanlash'
+  const openSources = () => {
+    const el = sourcesRef.current
+    if (!el) return
+    el.scrollIntoView?.({ block: 'nearest' })
+    el.focus()
   }
 
   const title = `${productLabel}, ${district.label}`
@@ -304,9 +367,12 @@ export function EvidenceSheet({
     <Swap swapKey={`${district.soato}:${period}`} token="panel">
       <article className={styles.sheet} aria-labelledby="evidence-title">
         <header className={styles.sheetHeader}>
-          <h2 id="evidence-title" className={styles.sheetTitle}>
-            {title}
-          </h2>
+          <div className={styles.sheetHeading}>
+            <h2 id="evidence-title" className={styles.sheetTitle}>
+              {title}
+            </h2>
+            <Mezon size="compact" state={mezon} selectionKey={district.soato} onOpenEvidence={mezon === 'dalil_tayyor' ? openSources : undefined} />
+          </div>
           <div className={styles.sheetMeta}>
             <DataClassBadge value={dataClass} size="sm" />
             <span>{datasetLabel}</span>
@@ -333,13 +399,13 @@ export function EvidenceSheet({
                   <span className={styles.changeSince}> · oldingi kuzatuv {formatDayUz(row.previousSourceDate ?? row.previousPeriod)}</span>
                 </p>
                 <p className={styles.caption}>
-                  Aniq farq: <span className={styles.mono}>{exactText(change.value)}</span> {change.unit} ({BASIS_TEXT[change.basis]});{' '}
+                  Farq: <Rounded value={change.value} unit={change.unit} /> {change.unit} ({BASIS_TEXT[change.basis]});{' '}
                   {ROUNDING_RULE}.
                   {row.missingPeriods ? ` Oraliqda ${row.missingPeriods} davr kuzatilmagan.` : ''}
                 </p>
                 {change.basis === 'published' && row.change ? (
                   <p className={styles.caption}>
-                    Snapshot birligida: <span className={styles.mono}>{exactText(row.change)}</span> {row.unit}
+                    Snapshot birligida: <Rounded value={row.change} unit={row.unit ?? ''} /> {row.unit}
                   </p>
                 ) : null}
                 <HypothesisEntry scope={caseScope({ datasetId, datasetLabel, dataClass, productLabel, productKey, regionId, district, row, change })} />
@@ -348,10 +414,10 @@ export function EvidenceSheet({
               <p className={styles.caption}>Bu tumanning birinchi kuzatilgan davri: oldingi qiymat yo‘q.</p>
             )}
 
-            {series.length > 1 ? <SeriesChart series={series} published={published} period={period} unit={value.unit} label={title} /> : null}
+            {series.length > 1 ? <SeriesChart series={series} published={published} period={period} unit={value.unit} label={title} onSelectPeriod={onSelectPeriod} /> : null}
             <p className={styles.caption}>Nuqtalar — kuzatilgan haftalar; ular orasidagi kunlar kuzatilmagan.</p>
 
-            <section className={styles.sources} aria-label="Manba">
+            <section ref={sourcesRef} tabIndex={-1} className={styles.sources} aria-label="Manba">
               <h3 className={styles.sourcesTitle}>Manba</h3>
               <dl className={styles.facts}>
                 <dt>Manba</dt>

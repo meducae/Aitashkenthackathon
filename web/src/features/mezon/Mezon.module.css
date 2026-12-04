@@ -1,0 +1,72 @@
+/*
+ * Mezon's row: the model's square box and, in Dalil tayyor, the «Dalilni ochish» button beside it. Tokens only. The
+ * box reserves its exact square so nothing shifts when the 3D scene takes over from the poster. It has no background:
+ * directive 15 §4 removed the soft radial light (a glow) that sat behind the model; the model's own lit parts show
+ * its state.
+ */
+.mezon {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tz-space-3);
+  min-width: 0;
+}
+
+.model {
+  position: relative;
+  flex: none;
+  width: var(--mezon-size);
+  height: var(--mezon-size);
+  pointer-events: none;
+  user-select: none;
+}
+
+.poster,
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.poster {
+  object-fit: contain;
+  transition: opacity var(--tz-motion-panel) var(--tz-ease-standard);
+}
+
+.poster[data-hidden] {
+  opacity: 0;
+}
+
+.canvas canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Read by assistive technology only. */
+.status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/*
+ * The button arrives with a short fade just after the evidence point lights, so the eye sees what changed. Under reduced
+ * motion the token is 0 ms, so it is there at once. It is in the document (and reachable by keyboard) from the start.
+ */
+.action {
+  animation: mezon-arrive var(--tz-motion-panel) var(--tz-ease-standard) var(--tz-motion-panel) both;
+}
+
+@keyframes mezon-arrive {
+  from {
+    opacity: 0;
+    transform: translateX(calc(-1 * var(--tz-space-2)));
+  }
+}

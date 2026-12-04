@@ -12,6 +12,13 @@ Detectors (each the unchanged production code, fed through a series adapter):
                            regions, the control is the rest of the set; unknown owners have no vote.
   naive_comovement@1       a simple statistical baseline: per product and day, every agent with |r| >= 3 % in one
                            direction; a card when at least three agents moved; no spread, control or ownership rule.
+                           Baseline B of the detector benchmark (synchronised movement without economic controls).
+  threshold_move@1         Baseline A of the detector benchmark, never screened by default (BENCHMARK_ONLY): a fixed
+                           percentage-change threshold, production's minimum move of 3 %, set in advance. Per product,
+                           day and direction, every agent whose price changed by at least that much since the day
+                           before; one agent is enough (no synchronisation, spread, control or ownership rule). The
+                           grouping by day is what lets its cards meet the matching rule at all: a single-store alert
+                           could never reach the owner ratio of 0.75 against a multi-owner event.
   daily_surveillance@1     the surveillance engine (modules.surveillance.service.compute_dataset, default rules, no
                            base-rate table, no market-level supply or auction signals) on a contract-shaped scratch copy
                            of the replicate's observations. Its signals are per-series leads (sudden moves, persistent
@@ -21,11 +28,16 @@ Detectors (each the unchanged production code, fed through a series adapter):
                            reason in the detection summary.
 
 Card ranks: retail cards keep the AI-11 queue order; weekly cards are ordered by |d| desc, group size desc, then week,
-product and members; naive cards by the number of movers desc, then day and product. A rank is an order, never a
-probability."""
+product and members; naive cards by the number of movers desc, then day and product; threshold cards by the median
+size of the change desc, then the number of movers desc, then day, product and direction. A rank is an order, never a
+probability.
+
+run_detectors_on_artifact records, per detector, its version, card count and the seconds its detection took over the
+observation replicates (time.perf_counter; loading the observations is not included)."""
 
 from __future__ import annotations
 
+import time
 from dataclasses import asdict, dataclass
 from datetime import date
 from typing import Any
@@ -47,6 +59,11 @@ DETECTORS: dict[str, str] = {
     "naive_comovement": "1",
     "daily_surveillance": "1",
 }
+# Baseline A of the detector benchmark: callable by name (benchmark, evaluation request), never a default, so runs and
+# the lab's evaluations screen only DETECTORS.
+BENCHMARK_ONLY: dict[str, str] = {"threshold_move": "1"}
+VERSIONS: dict[str, str] = {**DETECTORS, **BENCHMARK_ONLY}
+THRESHOLD_MIN_MOVE = Thresholds().min_move  # production's minimum move (3 %), fixed in advance, never tuned
 SURVEILLANCE_MAX_SERIES = 2000
 SIM_CALENDAR = "simulation_calendar"
 NAIVE_MIN_MOVE = 3.0
@@ -194,15 +211,20 @@ def retail_cards(obs: pd.DataFrame, start: date, replicate: int) -> list[Card]:
     return cards
 
 
-def naive_cards(obs: pd.DataFrame, start: date, replicate: int) -> list[Card]:
-    if obs.empty:
-        return []
+def daily_changes(obs: pd.DataFrame) -> pd.DataFrame:
+    """Eligible day-on-day changes r (percent) of each entity and product; a pair across a missing day is skipped."""
     df = obs.loc[obs["eligible"].astype(bool), ["entity_id", "product_key", "obs_date", "price_value"]]
     df = df.sort_values(["entity_id", "product_key", "obs_date"])
     g = df.groupby(["entity_id", "product_key"], sort=False)
     prev_date, prev_price = g["obs_date"].shift(1), g["price_value"].shift(1)
     gap = (pd.to_datetime(df["obs_date"]) - pd.to_datetime(prev_date)).dt.days
-    df = df.assign(r=100.0 * (df["price_value"] / prev_price - 1.0))[gap == 1]
+    return df.assign(r=100.0 * (df["price_value"] / prev_price - 1.0))[gap == 1]
+
+
+def naive_cards(obs: pd.DataFrame, start: date, replicate: int) -> list[Card]:
+    if obs.empty:
+        return []
+    df = daily_changes(obs)
     regions = tuple(sorted(obs["region_id"].dropna().unique()))
     found = []
     for direction, sign in (("up", 1.0), ("down", -1.0)):
@@ -238,6 +260,42 @@ def naive_cards(obs: pd.DataFrame, start: date, replicate: int) -> list[Card]:
             repeated=False,
         )
         for rank, (product, day, direction, agents, _median) in enumerate(found, start=1)
+    ]
+
+
+def threshold_cards(obs: pd.DataFrame, start: date, replicate: int) -> list[Card]:
+    """Baseline A: per product, day and direction, the agents whose price moved by at least THRESHOLD_MIN_MOVE % since
+    the day before; one mover makes a card. Ranked by the median size of the change, largest first."""
+    if obs.empty:
+        return []
+    df = daily_changes(obs)
+    regions = tuple(sorted(obs["region_id"].dropna().unique()))
+    found = []
+    for direction, sign in (("up", 1.0), ("down", -1.0)):
+        movers = df[sign * df["r"] >= THRESHOLD_MIN_MOVE]
+        for (product, day), rows in movers.groupby(["product_key", "obs_date"], sort=True):
+            size = float((sign * rows["r"]).median())
+            found.append((product, day, direction, tuple(sorted(map(str, rows["entity_id"]))), size))
+    found.sort(key=lambda f: (-f[4], -len(f[3]), f[1], f[0], f[2]))
+    return [
+        Card(
+            detector="threshold_move",
+            replicate=replicate,
+            rank=rank,
+            product_key=str(product),
+            direction=direction,
+            regions=regions,
+            start_day=_day(day, start),
+            end_day=_day(day, start),
+            available_day=_day(day, start),
+            agents=agents,
+            units=agents,
+            d_pp=None,
+            score=size,
+            control_moved=False,
+            repeated=False,
+        )
+        for rank, (product, day, direction, agents, size) in enumerate(found, start=1)
     ]
 
 
@@ -321,6 +379,7 @@ RUNNERS = {
     "retail_daily_sync": retail_cards,
     "naive_comovement": naive_cards,
     "daily_surveillance": surveillance_cards,
+    "threshold_move": threshold_cards,
 }
 
 
@@ -361,6 +420,7 @@ def run_detectors_on_artifact(
     start = calendar_start(con)
     cards: list[Card] = []
     skipped: dict[str, str] = {}
+    seconds: dict[str, float] = dict.fromkeys(detectors, 0.0)
     for replicate in observation_replicates(con):
         obs = load_observations(con, replicate)
         active = detectors
@@ -369,7 +429,10 @@ def run_detectors_on_artifact(
         if reason is not None:
             active = tuple(d for d in detectors if d != "daily_surveillance")
             skipped["daily_surveillance"] = reason
-        cards.extend(detect_cards(obs, start, replicate, active))
+        for name in active:
+            t0 = time.perf_counter()
+            cards.extend(detect_cards(obs, start, replicate, (name,)))
+            seconds[name] += time.perf_counter() - t0
     frame = cards_frame(cards)
     con.execute("CREATE SCHEMA IF NOT EXISTS eval")
     con.execute(
@@ -385,11 +448,14 @@ def run_detectors_on_artifact(
         "CREATE TABLE eval.detectors AS SELECT * FROM (VALUES "
         + ", ".join("(?, ?)" for _ in detectors)
         + ") t(detector, version)",
-        [v for d in detectors for v in (d, DETECTORS[d])],
+        [v for d in detectors for v in (d, VERSIONS[d])],
     )
     counts = frame.groupby("detector").size().to_dict() if len(frame) else {}
     return {
-        "detectors": {d: {"version": DETECTORS[d], "cards": int(counts.get(d, 0))} for d in detectors},
+        "detectors": {
+            d: {"version": VERSIONS[d], "cards": int(counts.get(d, 0)), "seconds": round(seconds[d], 3)}
+            for d in detectors
+        },
         "replicates_screened": len(observation_replicates(con)),
         "skipped": skipped,
         "data_class": DATA_CLASS,

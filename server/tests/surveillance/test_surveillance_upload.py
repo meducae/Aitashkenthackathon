@@ -635,3 +635,51 @@ def test_the_guard_feeds_the_quality_queue_and_a_reviewed_extreme_counts_as_a_mo
     assert breaks == [] and [(e.before_price, e.end_price, e.increases) for e in episodes] == [
         (Decimal("1000"), Decimal("104500"), 4)
     ]  # one episode across the reviewed step
+
+
+def test_movers_leave_a_unit_artefact_out_and_rank_only_on_the_last_two_days() -> None:
+    """Directive 12 §5.2 and §7 of directive 14 (the live «Bug‘doy −99,00%», 365005 → 3650): a step of ×max_ratio or
+    more is a price data guard break, counted as guarded and never ranked; a series without a price on one of the two
+    last days is left out, never compared over a longer gap."""
+    from xray.modules.surveillance import data, movers, scope
+
+    days = weekdays(4)
+    rows = [
+        *(
+            f"{d.isoformat()},Alfa,,sugar,,t,range_min,{p},,,"
+            for d, p in zip(days, ["100", "100", "100", "104"], strict=True)
+        ),
+        *(
+            f"{d.isoformat()},Beta,,sugar,,t,range_min,{p},,,"
+            for d, p in zip(days, ["100", "101", "365005", "3650"], strict=True)
+        ),
+        *(
+            f"{d.isoformat()},Gamma,,sugar,,t,range_min,{p},,,"
+            for d, p in zip(days[:3], ["100", "99", "98"], strict=True)
+        ),
+    ]
+    up = parse_upload(("\n".join([HEADER, *rows]) + "\n").encode(), Provenance.observed_public, RECEIVED)
+    con = upload.load_into_duckdb(up)
+    ds = up.dataset.dataset_id
+    out = movers.movers(con, data.require_dataset(con, ds), default_rules(), scope.resolve(con, ds, "all"), 5)
+    assert (out.window.from_date, out.window.to_date, out.as_of) == (days[2], days[3], days[3])
+    assert (out.ranked, out.left_out, out.guarded) == (
+        1,
+        1,
+        1,
+    )  # Alfa ranks; Gamma has no last day; Beta is ×0.01
+    [alfa] = out.rises
+    assert (alfa.entity_label, alfa.pct, alfa.unit_label, out.falls) == ("Alfa", 4.0, "so‘m/t", [])
+    assert (alfa.from_date, alfa.to_date, alfa.from_price, alfa.to_price) == (days[2], days[3], 100, 104)
+    one_day = movers.movers(
+        con,
+        data.require_dataset(con, ds),
+        default_rules(),
+        scope.resolve(con, ds, "all", product_id="none"),
+        5,
+    )
+    assert (one_day.window.from_date, one_day.ranked, one_day.rises) == (
+        None,
+        0,
+        [],
+    )  # stated, never computed

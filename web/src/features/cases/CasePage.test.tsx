@@ -279,10 +279,26 @@ describe('CasePage', () => {
     }
   })
 
-  it('says a case the user cannot see does not exist', async () => {
-    stubApi({ '/api/v1/cases/c-1': problem(404, 'case_not_found', 'Tekshiruv topilmadi.') })
+  it('says a permission denial plainly, with no retry that could never succeed', async () => {
+    stubApi({ '/api/v1/cases/c-1': problem(403, 'forbidden', 'Bu amal uchun ruxsatingiz yo‘q.') })
     renderPage()
-    expect(await screen.findByRole('heading', { name: 'Tekshiruv topilmadi' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Tekshiruv: ruxsat yo‘q' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Qayta urinish/ })).toBeNull()
+  })
+
+  it('offers a retry on a server error, under the page h1', async () => {
+    stubApi({ '/api/v1/cases/c-1': problem(503, 'unavailable', 'Xizmat vaqtincha ishlamayapti.') })
+    renderPage()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Tekshiruv yuklanmadi' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Qayta urinish/ })).toBeTruthy()
+  })
+
+  it('says a case the user cannot see does not exist', async () => {
+    stubApi({ '/api/v1/cases/does-not-exist': problem(404, 'case_not_found', 'Tekshiruv topilmadi.') })
+    renderPage('/tekshiruvlar/does-not-exist')
+    // the 404 is the whole page: its title is the page's one h1 (simweb's directive 14 §8 audit, D3)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Tekshiruv topilmadi' })).toBeTruthy()
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
     expect((screen.getByRole('link', { name: 'Tekshiruvlar navbati' })).getAttribute('href')).toBe( '/tekshiruvlar')
   })
 })

@@ -9,7 +9,7 @@ import { formatPercent } from '../../../../lib/format'
 import { useRegionObservations } from '../../api'
 import { decimalToNumber } from '../../decimal'
 import { DIRECTION_WORD, formatDayUz, formatPrice, formatWeekUz } from '../../format'
-import { displayValue, publishedBasis, type RegionObservation } from '../../model'
+import { displayValue, publishedBasis, seriesChangeBound, type RegionObservation } from '../../model'
 import type { LayerQuery, LayerValue, LayerValues, MapLayerDefinition } from './types'
 
 /** The week's name: the source's own day when every region row agrees on one, else the week itself. */
@@ -25,6 +25,11 @@ const directionOf = (pct: number): 'up' | 'down' | 'flat' => (pct > 0 ? 'up' : p
 
 function useRegionLayer(query: LayerQuery, kind: 'level' | 'change'): LayerValues {
   const usable = query.resolution === 'region' && Boolean(query.priceType)
+  // At the region resolution, no region price type means the source publishes the product by district only.
+  const unavailable =
+    query.resolution === 'region'
+      ? 'Manba bu mahsulotni hududlar bo‘yicha emas, faqat tumanlar bo‘yicha e’lon qiladi.'
+      : 'Bu ko‘rsatkich faqat hudud darajasida.'
   const { data, error, isError, isPending } = useRegionObservations(
     query.datasetId,
     query.productKey,
@@ -32,7 +37,7 @@ function useRegionLayer(query: LayerQuery, kind: 'level' | 'change'): LayerValue
     query.frame,
   )
   return useMemo((): LayerValues => {
-    if (!usable) return { status: 'unavailable', reason: 'Bu mahsulotning hudud qatorlari yo‘q.', ...NOTHING }
+    if (!usable) return { status: 'unavailable', reason: unavailable, ...NOTHING }
     if (isError) return { status: 'error', reason: problemMessage(error), ...NOTHING }
     if (isPending || !data) return { status: 'pending', ...NOTHING }
     const published = publishedBasis(data.rows)
@@ -58,11 +63,16 @@ function useRegionLayer(query: LayerQuery, kind: 'level' | 'change'): LayerValue
     }
     const numbers = [...values.values()].map((v) => v.value)
     const bound = Math.max(0, ...numbers.map(Math.abs))
+    // A change is coloured on the series' largest weekly |change| when the service states it, so its colours compare
+    // from week to week (decision 65); otherwise on the shown period's, and the legend says so.
+    const series = kind === 'change' ? seriesChangeBound(data.result) : null
     const domain =
       numbers.length === 0
         ? null
         : kind === 'change'
-          ? { min: -bound, max: bound, scope: 'period' as const }
+          ? series
+            ? { min: -series, max: series, scope: 'series' as const }
+            : { min: -bound, max: bound, scope: 'period' as const }
           : { min: Math.min(...numbers), max: Math.max(...numbers), scope: 'period' as const }
     const context = data.result.context
     return {
@@ -75,7 +85,7 @@ function useRegionLayer(query: LayerQuery, kind: 'level' | 'change'): LayerValue
       source: { label: context.dataset_label },
       domain,
     }
-  }, [usable, isError, error, isPending, data, kind])
+  }, [usable, unavailable, isError, error, isPending, data, kind])
 }
 
 function usePriceLevel(query: LayerQuery): LayerValues {

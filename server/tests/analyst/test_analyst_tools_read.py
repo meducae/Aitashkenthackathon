@@ -21,7 +21,6 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-import duckdb
 import pytest
 from pydantic import ValidationError
 from sqlalchemy import Engine, func, select
@@ -58,56 +57,14 @@ from xray.modules.explanation.local_markets import (
     market_id,
 )
 from xray.modules.market_dna.history import decision_history
-from xray.modules.market_dna.testing import NARX, build_dna_world, build_reference_snapshot
+from xray.modules.market_dna.testing import NARX
 from xray.modules.market_dna.testing import TRUTH as WORLD
 from xray.modules.simulation.price_scenario import KIND as SCENARIO_KIND
 from xray.modules.simulation.price_scenario import PriceScenarioRequest, price_scenario
-from xray.warehouse.testing import build_fixture_snapshot
 
 REFERENCE_DIR = Path(__file__).resolve().parents[3] / "data" / "reference"
 LOCAL = ("list_geographic_markets", "compare_district_prices", "get_district_price_observations")
 MIROBOD = market_id("toshkent_shahri", "Mirobod")
-
-
-@pytest.fixture(scope="module")
-def snapshots(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
-    base = tmp_path_factory.mktemp("analyst_local_markets")
-    paths = {
-        "world": base / "world.duckdb",
-        "reference": base / "reference.duckdb",
-        "plain": base / "plain.duckdb",
-        "no_base": base / "no_base.duckdb",
-    }
-    build_dna_world(paths["world"])
-    build_reference_snapshot(paths["reference"], REFERENCE_DIR)
-    build_fixture_snapshot(paths["plain"])  # no district observations; per-seller exchange bounds
-    build_fixture_snapshot(paths["no_base"])
-    con = duckdb.connect(str(paths["no_base"]))
-    con.execute(
-        "DELETE FROM obs.price_observations WHERE price_type IN ('range_min', 'range_max', 'retail_shelf')"
-    )
-    con.close()
-    return paths
-
-
-@pytest.fixture()
-def tool_context(engine, snapshots: dict[str, Path]) -> Iterator[Any]:  # type: ignore[no-untyped-def]
-    envs: list[ToolEnv] = []
-
-    def make(name: str, permissions: tuple[str, ...] = ("market.read",)) -> ToolContext:
-        env = ToolEnv(f"snp_analyst_lm_{name}", str(snapshots[name]), engine)
-        envs.append(env)
-        return ToolContext(
-            user_id=str(uuid4()),
-            permissions=frozenset(permissions),
-            snapshot_id=env.snapshot_id,
-            session_state={},
-            extras={"env": env},
-        )
-
-    yield make
-    for env in envs:
-        env.close()
 
 
 def spec(name: str) -> ToolSpec[Any]:

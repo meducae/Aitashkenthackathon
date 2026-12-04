@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query'
 import { getJson } from '../../api/client'
 import type { AnalyticResult, ObservationDatasetOut } from '../../api/generated/contracts'
 import { OBSERVED_FAMILY, isDataClass } from '../shared/dataClass'
-import { parseObservations, parseRegionRows, type DistrictObservation, type RegionObservations } from './model'
+import { parseObservations, parseRegionRows, productIdOf, type DistrictObservation, type RegionObservations } from './model'
 
 const OBSERVATIONS = '/api/v1/observations'
 const MARKETS = '/api/v1/geographic-markets'
@@ -20,6 +20,7 @@ const localKeys = {
   observations: (datasetId: string, productKey: string, regionId: string) => ['local', 'observations', datasetId, productKey, regionId] as const,
   regions: (datasetId: string, productKey: string, priceType: string, period: string | null) => ['local', 'regions', datasetId, productKey, priceType, period] as const,
   series: (datasetId: string, productKey: string, priceType: string, from: string | null) => ['local', 'series', datasetId, productKey, priceType, from] as const,
+  regionSeries: (datasetId: string, productKey: string, priceType: string, soato: string) => ['local', 'region-series', datasetId, productKey, priceType, soato] as const,
 }
 
 /**
@@ -48,6 +49,25 @@ export function primaryPriceType(dataset: Pick<ObservationDatasetOut, 'price_typ
 /** The price type the dataset publishes per region (narx.stat.uz: average_market, the stat agency's region rows). */
 export function regionPriceType(dataset: Pick<ObservationDatasetOut, 'price_types'> | undefined): string | null {
   return dataset?.price_types.find((p) => p.geography === 'region')?.price_type ?? null
+}
+
+/**
+ * The price type one product's region rows are published under, read from the product's own dataset entry: the
+ * datasets listing for one product names only the price types that product has. Null for a product the source
+ * publishes by district only (narx.stat.uz fuels), so no regions request is made for it and nothing answers 422
+ * (directive 14 §10: no console error). `pending` while that listing loads; without it (an error, or a key that is not
+ * `<product id>~<hash>`), the dataset's own region type, as before.
+ */
+export function useRegionPriceType(
+  dataset: ObservationDatasetOut | null | undefined,
+  productKey: string | null,
+): { priceType: string | null; pending: boolean } {
+  const productId = dataset ? productIdOf(productKey) : null
+  const own = useProductDatasets(productId)
+  if (!dataset) return { priceType: null, pending: false }
+  if (!productId || own.isError) return { priceType: regionPriceType(dataset), pending: false }
+  if (own.isPending) return { priceType: null, pending: true }
+  return { priceType: regionPriceType(own.data?.find((d) => d.dataset_id === dataset.dataset_id)), pending: false }
 }
 
 export function useAllDatasets() {
@@ -130,5 +150,20 @@ export function useSeries(datasetId: string | null, productKey: string | null, p
       getJson<AnalyticResult>(`${OBSERVATIONS}/series`, { dataset_id: datasetId, product_key: productKey, price_type: priceType, date_from: from }),
     enabled: Boolean(datasetId && productKey && priceType),
     staleTime: 10 * 60_000,
+  })
+}
+
+/**
+ * One region's own weekly series (the stat agency's region row, every observed period) for the week strip: GET
+ * /observations/series with the region's entity, `narxstat:<SOATO>` (the source adapter's id for its region and district
+ * rows). The values come in the unit the service states.
+ */
+export function useRegionSeries(datasetId: string | null, productKey: string | null, priceType: string | null, soato: string | null) {
+  return useQuery({
+    queryKey: localKeys.regionSeries(datasetId ?? '', productKey ?? '', priceType ?? '', soato ?? ''),
+    queryFn: () =>
+      getJson<AnalyticResult>(`${OBSERVATIONS}/series`, { dataset_id: datasetId, product_key: productKey, price_type: priceType, entity_id: `narxstat:${soato}` }),
+    enabled: Boolean(datasetId && productKey && priceType && soato),
+    staleTime: 5 * 60_000,
   })
 }

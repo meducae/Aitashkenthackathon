@@ -8,6 +8,7 @@ import { useMemo, useState } from 'react'
 import { Select } from '../../design-system/components'
 import { ObservedExpectedBlock, observedExpectedProps } from './blocks'
 import type { MarketEvent, ObservedExpected } from '../../api/generated/contracts'
+import { useDatasetLabels } from './api'
 import { factorsOf } from './model'
 import { ObservationLineage } from './ObservationLineage'
 import { Region } from './parts'
@@ -20,6 +21,12 @@ export function ObservedExpectedRegion({ event, oe }: { event: MarketEvent; oe: 
   const factors = useMemo(() => factorsOf(oe), [oe])
   const [factor, setFactor] = useState<string>(NO_FACTOR)
   const props = useMemo(() => observedExpectedProps(oe), [oe])
+  // The caption names the dataset by its catalogue label (directive 14 §15); the id stays the lineage key below.
+  const labels = useDatasetLabels()
+  const disclosure = useMemo(
+    () => (props.disclosure ? { ...props.disclosure, source: labels.get(props.disclosure.source) ?? props.disclosure.source } : null),
+    [props.disclosure, labels],
+  )
   const factorLine = useMemo(() => {
     if (factor === NO_FACTOR) return null
     const points = oe.factor_timeline.filter((f) => f.factor === factor)
@@ -45,7 +52,7 @@ export function ObservedExpectedRegion({ event, oe }: { event: MarketEvent; oe: 
         ) : undefined
       }
     >
-      <ObservedExpectedBlock {...props} window={window} factor={factorLine} onSelectPoint={setSelected} selectedRef={selected} />
+      <ObservedExpectedBlock {...props} disclosure={disclosure} window={window} factor={factorLine} onSelectPoint={setSelected} selectedRef={selected} />
       {selected && datasetId ? (
         <ObservationLineage datasetId={datasetId} observationIds={[selected]} selectedId={selected} caption="Tanlangan kuzatuv" />
       ) : (

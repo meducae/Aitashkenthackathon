@@ -11,6 +11,7 @@ import { Disclosure, ErrorState, Notice, Select, Skeleton } from '../../design-s
 import { Panel, Region } from '../../design-system/layout'
 import { formatDate } from '../../lib/format'
 import { ProductDynamics } from '../goods/ProductDynamics'
+import { useRegionPriceType } from '../local/api'
 import { RegionMap } from '../local/RegionMap'
 import { productIdOf } from '../local/model'
 import { ResultLimitations } from '../shared/ResultLimitations'
@@ -22,9 +23,11 @@ export interface MarketPanelsProps {
   /** The product key in the URL; null opens the default product. */
   productKey: string | null
   onProductChange: (productKey: string) => void
+  /** Its own product select; off where the page's selection row already chooses the product (/monitoring). */
+  productSelect?: boolean
 }
 
-export function MarketPanels({ productKey, onProductChange }: MarketPanelsProps) {
+export function MarketPanels({ productKey, onProductChange, productSelect = true }: MarketPanelsProps) {
   const catalogueQ = useObservationCatalogue()
   const source = regionalSource(catalogueQ.data ?? [])
   const key = source ? pickProductKey(source.dataset, productKey) : undefined
@@ -36,8 +39,10 @@ export function MarketPanels({ productKey, onProductChange }: MarketPanelsProps)
   useEffect(() => {
     if (missing && key) rewrite(key.product_key)
   }, [missing, key])
+  // The product's own region price type: a product published by district only is never asked for region rows (no 422).
+  const own = useRegionPriceType(source?.dataset, key?.product_key ?? null)
   const regionsQ = useRegions(
-    source && key ? { dataset_id: source.dataset.dataset_id, product_key: key.product_key, price_type: source.priceType } : null,
+    source && key && own.priceType ? { dataset_id: source.dataset.dataset_id, product_key: key.product_key, price_type: own.priceType } : null,
   )
 
   if (catalogueQ.isPending) {
@@ -72,7 +77,13 @@ export function MarketPanels({ productKey, onProductChange }: MarketPanelsProps)
   const sourceName = key.source_label && key.source_label !== key.label ? key.source_label : null
 
   let map: React.ReactNode
-  if (regionsQ.isPending) {
+  if (!own.pending && !own.priceType) {
+    map = (
+      <Notice tone="info" title="Faqat tuman darajasida">
+        Manba bu mahsulotni hududlar bo‘yicha emas, faqat tumanlar bo‘yicha e’lon qiladi: hududlar xaritasi yo‘q.
+      </Notice>
+    )
+  } else if (own.pending || regionsQ.isPending) {
     map = <Skeleton shape="block" height="26rem" />
   } else if (regionsQ.isError && !result) {
     map = (
@@ -116,6 +127,7 @@ export function MarketPanels({ productKey, onProductChange }: MarketPanelsProps)
               : undefined
           }
           actions={
+            productSelect && (
             <Select
               label="Tovar"
               options={options}
@@ -127,6 +139,7 @@ export function MarketPanels({ productKey, onProductChange }: MarketPanelsProps)
               }}
               className={styles.productSelect}
             />
+            )
           }
           footer={
             result ? (

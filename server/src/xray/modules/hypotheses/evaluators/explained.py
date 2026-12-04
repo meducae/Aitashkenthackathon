@@ -53,7 +53,15 @@ STATE = {
     "insufficient_evidence": ("INCONCLUSIVE", "UNRESOLVED", "inconclusive"),
 }
 MIN_DAY_COVERAGE = 0.5
-METHOD_VERSION = "1.0.0"
+METHOD_VERSION = "1.1.0"  # 1.1.0: no factor reading without a defensible attribution; the spans-zero wording
+# An evaluated reading, not missing data: the factor's interval spans zero and does not point with the move.
+SPANS_ZERO_UZ = (
+    "hissa oralig‘i nolni qamraydi va narx harakati yo‘nalishini ko‘rsatmaydi, xulosa chiqarib bo‘lmaydi"
+)
+NO_ATTRIBUTION_UZ = (
+    "narx izohi o‘zgarishni omillarga taqsimlamaydi, chunki model namunadan tashqari prognozda drift modelidan "
+    "aniqroq emas; omil hissasi talqin qilinmaydi va xulosa chiqarib bo‘lmaydi"
+)
 # Code version of every method this module implements; seeding refuses a registry version whose method_version differs.
 METHODS = {
     f"explanation.{name}": METHOD_VERSION
@@ -424,9 +432,13 @@ def evaluate_factor(ctx: EvalContext, version: HypothesisVersionOut) -> Outcome:
 
     assessment, relationship, outcome = STATE[factor.evidence_state]
     key = f"factor:{name}:{model.key}"
-    reason = (
-        f"{factor.details.get('label_uz', name)}: {factor.details.get('state_uz', factor.evidence_state)}."
+    label = factor.details.get("label_uz", name)
+    state_uz = (
+        SPANS_ZERO_UZ
+        if factor.evidence_state == "insufficient_evidence"
+        else factor.details.get("state_uz", factor.evidence_state)
     )
+    reason = f"{label}: {state_uz}."
     entangled = _entangled(ctx, ex, name, freq)
     unidentified: list[Spread] = []
     if entangled:
@@ -438,6 +450,11 @@ def evaluate_factor(ctx: EvalContext, version: HypothesisVersionOut) -> Outcome:
         reason = f"{reason} {note}"
         if assessment in ("SUPPORTING_EVIDENCE", "CONTRADICTING_EVIDENCE"):
             assessment, relationship, outcome = "INCONCLUSIVE", "UNRESOLVED", "inconclusive"
+    if not ex.out.attribution_defensible:
+        # The explanation withholds attribution when its drivers do not beat drift out of sample; then no reading of
+        # a factor's share is defensible either, whatever its own interval says (directive 14, sections 12 and 13).
+        assessment, relationship, outcome = "INCONCLUSIVE", "UNRESOLVED", "inconclusive"
+        reason = f"{label}: {NO_ATTRIBUTION_UZ}."
     interval = factor.interval
     contribution = Draft(
         key=key,

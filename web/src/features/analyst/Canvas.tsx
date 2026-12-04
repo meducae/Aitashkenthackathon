@@ -71,7 +71,9 @@ export function Canvas({ blocks, selected, onSelect, streaming = false }: Canvas
           </Badge>
         </p>
       ) : null}
-      <div className={styles.canvas} data-intent={layout.intent} style={style}>
+      {/* data-streaming: only a block that arrives while the run streams makes its short entrance (directive 15 §17);
+          a stored answer, a turn switch or the end of the run never animates a finished block again */}
+      <div className={styles.canvas} data-intent={layout.intent} data-streaming={streaming || undefined} style={style}>
         {REGIONS.filter((region) => layout.regions[region].length > 0).map((region) => (
           <div key={region} className={styles.region} data-region={region} style={{ gridArea: region }} role="group" aria-label={REGION_LABELS[region]}>
             {layout.regions[region].map(({ index, block }) => {

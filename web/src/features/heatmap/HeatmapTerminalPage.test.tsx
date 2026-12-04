@@ -9,7 +9,7 @@ import HeatmapTerminalPage from './HeatmapTerminalPage'
 
 vi.mock('../../app/auth', () => ({ useAuth: () => ({ can: () => true }) }))
 // Each panel is tested in its own area; here they must sit in their slots.
-vi.mock('../intl/MarketHeatmap', () => ({ default: () => <p>Issiqlik paneli</p> }))
+vi.mock('../intl/TerminalMarketHeatmap', () => ({ default: () => <p>Issiqlik paneli</p> }))
 vi.mock('../local/spatial/TerminalMapPanel', () => ({ default: () => <p>Xarita paneli</p> }))
 vi.mock('../ticker/TopMovers', () => ({ default: () => <p>O‘zgarganlar paneli</p> }))
 vi.mock('../terminal/CompactWatch', () => ({ default: () => <p>Ixcham kuzatuv paneli</p> }))

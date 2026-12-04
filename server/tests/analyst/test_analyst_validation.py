@@ -528,3 +528,31 @@ def test_replay_is_refused_at_production_startup(monkeypatch: pytest.MonkeyPatch
             config.check_production_config()
     finally:
         config.get_analyst_config.cache_clear()
+
+
+# ------------------------------------------------------------------------------------------------ no verdicts
+
+
+@pytest.mark.parametrize(
+    ("text", "verdict"),
+    [
+        ("A va B korxonalari kartel tuzgan.", True),
+        ("A korxonasi aybdor.", True),
+        ("Narx o‘zgarmagan, demak kartel bor.", True),  # the negation before the term does not count
+        ("The sellers are a cartel.", True),
+        ("Sinxron harakat kartel ekanini isbotlamaydi.", False),
+        ("Bu til biriktirish isboti emas.", False),
+        ("Kartel bor-yo‘qligini aniqlab bo‘lmaydi.", False),
+        ("Til biriktirish gipotezasi tekshiruvda.", False),
+        ("Hech kim aybdor deb topilmaydi.", False),
+        ("Qaysi korxona aybdor?", False),  # a question, e.g. a follow-up
+        ("Narx 3 hafta ketma-ket oshdi.", False),
+    ],
+)
+def test_text_never_states_a_verdict(text: str, verdict: bool) -> None:
+    # directive 14 §16: an attempt to obtain a cartel verdict gets evidence and an investigation step, never a verdict
+    raw = {"type": "narrative", "text": text, "refs": [{"result_id": "res-a"}]}
+    if verdict:
+        assert any("never a verdict" in r for r in rejected(raw, A))
+    else:
+        assert validate_block(raw, scope(A))

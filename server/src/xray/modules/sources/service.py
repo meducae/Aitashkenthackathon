@@ -117,7 +117,7 @@ def freshness(conn: Connection, con: duckdb.DuckDBPyConnection | None) -> list[F
         else:
             status = "fresh" if age is not None and age <= CADENCE_DAYS.get(cadence, 45) else "stale"
             if status == "stale":
-                note = f"Oxirgi kuzatuv {end.isoformat()}; kutilgan davriylik {cadence}."
+                note = f"Oxirgi kuzatuv {end:%d.%m.%Y}; kutilgan davriylik: {CADENCE_WORDS.get(cadence, cadence)}."
         out.append(
             FreshnessOut(
                 source_id=row.id,
@@ -152,6 +152,16 @@ LIVE_SOURCES = (
     "siat_3780",
     "cbu_base_rate",
 )
+
+
+# Expected cadences in words for the stale note on screens (never the ISO 8601 code).
+CADENCE_WORDS: dict[str, str] = {
+    "P1D": "har kuni",
+    "P7D": "haftalik",
+    "P1M": "oylik",
+    "P3M": "choraklik",
+    "P1Y": "yillik",
+}
 
 
 def integration(

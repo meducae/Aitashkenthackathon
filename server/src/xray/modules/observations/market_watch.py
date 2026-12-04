@@ -17,7 +17,8 @@ import importlib
 import json
 import logging
 import statistics
-from collections import defaultdict
+import threading
+from collections import OrderedDict, defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -64,7 +65,8 @@ from xray.modules.observations.service import (
     _primary,
     _product_label,
 )
-from xray.modules.sources import catalog, products
+from xray.modules.observations.units import published_units
+from xray.modules.sources import catalog, products, regions
 from xray.modules.sources.adapters.common import UNKNOWN_UNIT
 
 log = logging.getLogger("xray.observations.market_watch")
@@ -106,16 +108,21 @@ class Provider:
     entry: str  # "module:function", imported lazily: fn(con, request, rows) -> ProviderResult
     fields: tuple[Literal["episodes", "signals", "benchmark"], ...] = ()  # the row fields it may fill
     adds_rows: bool = False  # fiscal.retail: rows of its own
+    # Reads state outside the snapshot (PostgreSQL), which changes without a new snapshot: the endpoint's cache
+    # (cached_market_watch) never stores its cells and runs it on every request.
+    live: bool = False
 
 
 # One entry per owner request (decision 66); the owner writes `entry` in its own module.
 PROVIDERS: tuple[Provider, ...] = (
-    # counts, not verdicts: ongoing episodes and open signals of the latest run (surveillance, 2026-12-03)
+    # counts, not verdicts: ongoing episodes and open signals of the latest run (surveillance, 2026-12-03). The runs
+    # and the signals' triage live in PostgreSQL, so the counts change without a new snapshot: live.
     Provider(
         "surveillance.counts",
         "surveillance",
         "xray.modules.surveillance.market:market_watch_counts",
         ("episodes", "signals"),
+        live=True,
     ),
     Provider("intl.benchmark", "intl", "xray.modules.intl.providers:market_watch", ("benchmark",)),
 )
@@ -164,6 +171,7 @@ class _Series:
     last_day: date | None = None
     # observation ids with an open (undecided) scale-step finding in the review queue (decision 69)
     suspect: frozenset[str] = frozenset()
+    regions: set[str] = field(default_factory=set)  # the region ids the series' rows carry
 
 
 def _trunc(day: date, freq: str) -> date:
@@ -252,6 +260,7 @@ def _load(
     )
     series: dict[tuple[str, ...], _Series] = {}
     unplaced: set[tuple[str, str]] = set()
+    pub = published_units(con, wanted)  # retail keys are shown in their source's own unit (directive 14 §4)
     for (
         ds,
         key,
@@ -292,8 +301,17 @@ def _load(
         sk = (ds, key, main, *(u or "" for u in unit_id))
         s = series.get(sk)
         if s is None:
-            s = series[sk] = _Series(ds, key, pid, main, market, freq, unit, unit_label, level, *unit_id)
-        raw[sk][(entity, day)][ptype].extend(zip(prices, oids, strict=True))
+            display = pub.get((ds, key))
+            s = series[sk] = _Series(
+                ds, key, pid, main, market, freq, display.unit if display else unit, display.label if display else unit_label,
+                level, *unit_id,
+            )  # fmt: skip
+        if rid:
+            s.regions.add(rid)
+        factor = pub[(ds, key)].factor if (ds, key) in pub else None
+        raw[sk][(entity, day)][ptype].extend(
+            zip((p * factor for p in prices) if factor else prices, oids, strict=True)
+        )
     for sk, cells in raw.items():
         s = series[sk]
         for (entity, day), by_type in cells.items():
@@ -333,6 +351,22 @@ SCALE_STEP_REASON = (
     "Manba qiymatida 10–1000 barobar sakrash (birlik yoki kasr xatosi ehtimoli): sifat navbatida ko‘rib "
     "chiqilmaguncha solishtirilmaydi."
 )
+
+
+NATIONAL_PLACE = "Respublika"
+ALL_REGIONS_PLACE = "Barcha hududlar"
+
+
+def _place(s: _Series) -> str | None:
+    if s.geography == "national":
+        return NATIONAL_PLACE
+    if s.geography not in ("region", "city"):
+        return None
+    rid = s.region or (next(iter(s.regions)) if len(s.regions) == 1 else None)
+    if rid:
+        region = regions.BY_ID.get(rid)
+        return region.uz if region else None
+    return ALL_REGIONS_PLACE if s.regions else None
 
 
 def _open_scale_steps(con: duckdb.DuckDBPyConnection, datasets: list[str]) -> dict[str, set[str]]:
@@ -567,6 +601,7 @@ def _row(
         freq=s.freq,  # type: ignore[arg-type]
         geography=s.geography,
         region=s.region,
+        place=_place(s),
         district=s.district,
         unit=s.unit if unit_known else None,
         price_unit_label=s.unit_label if unit_known else None,
@@ -672,6 +707,15 @@ def _context(con: duckdb.DuckDBPyConnection, demo: set[str]) -> _Context:
 
 # --------------------------------------------------------------------------------------------------- the view
 def market_watch(con: duckdb.DuckDBPyConnection, snapshot_id: str, req: MarketWatchRequest) -> MarketWatchOut:
+    """The read model computed in full, every provider included. The build's audit, the fixture writer and the tests
+    call it; the endpoint goes through cached_market_watch, which returns the same bytes."""
+    return _market_watch(con, snapshot_id, req, PROVIDERS)[0]
+
+
+def _market_watch(
+    con: duckdb.DuckDBPyConnection, snapshot_id: str, req: MarketWatchRequest, registry: tuple[Provider, ...]
+) -> tuple[MarketWatchOut, list[str]]:
+    """market_watch() with the given providers, and the row ids in the order the providers received them."""
     metas = _datasets(con)
     demo = _demo_ids(con)
     notes: list[str] = []
@@ -724,7 +768,8 @@ def market_watch(con: duckdb.DuckDBPyConnection, snapshot_id: str, req: MarketWa
     rows = [
         r for r in rows if r.group != "demo" or (req.include_demo and r.product_id not in observed_products)
     ]
-    providers = _run_providers(con, req, rows)
+    order = [r.row_id for r in rows]
+    providers = _run_providers(con, req, rows, registry)
     groups = []
     for gid in ("observed", "synthetic", "demo"):
         members = [r for r in rows if r.group == gid]
@@ -791,7 +836,104 @@ def market_watch(con: duckdb.DuckDBPyConnection, snapshot_id: str, req: MarketWa
             },
         ),
         computed_at=utcnow(),
-    )
+    ), order
+
+
+# ------------------------------------------------------------------------------------------- the endpoint's cache
+
+CACHE_ENTRIES = 64
+_Key = tuple[str, str, str, tuple[Provider, ...]]
+_Entry = tuple[bytes, tuple[str, ...]]  # the response's JSON without live cells, and the providers' row order
+
+
+class _SingleFlightLRU:
+    """A per-process LRU with single-flight: concurrent callers of one key wait for one computation instead of each
+    running it. A failed computation stores nothing and raises in its caller; the callers waiting on it then compute
+    in turn."""
+
+    def __init__(self, maxsize: int) -> None:
+        self.maxsize = maxsize
+        self._lock = threading.Lock()
+        self._done: OrderedDict[_Key, _Entry] = OrderedDict()
+        self._flights: dict[_Key, threading.Lock] = {}
+
+    def _hit(self, key: _Key) -> _Entry | None:  # under self._lock
+        entry = self._done.get(key)
+        if entry is not None:
+            self._done.move_to_end(key)
+        return entry
+
+    def get_or_compute(self, key: _Key, compute: Callable[[], _Entry]) -> _Entry:
+        with self._lock:
+            entry = self._hit(key)
+            if entry is not None:
+                return entry
+            flight = self._flights.setdefault(key, threading.Lock())
+        with flight:
+            with self._lock:
+                entry = self._hit(key)
+            if entry is not None:
+                return entry
+            try:
+                entry = compute()
+                with self._lock:
+                    self._done[key] = entry
+                    while len(self._done) > self.maxsize:
+                        self._done.popitem(last=False)
+            finally:
+                with self._lock:
+                    if self._flights.get(key) is flight:
+                        del self._flights[key]
+            return entry
+
+    def clear(self) -> None:
+        with self._lock:
+            self._done.clear()
+
+    def __len__(self) -> int:
+        with self._lock:
+            return len(self._done)
+
+
+_CACHE = _SingleFlightLRU(CACHE_ENTRIES)
+
+
+def _cacheable(registry: tuple[Provider, ...]) -> bool:
+    """Live cells can be laid over a stored response only when no provider adds rows (they change the groups; none
+    does today) and no live provider shares a field with a stored one (the registry's order decides who wins)."""
+    stored = {f for p in registry if not p.live for f in p.fields}
+    shared = any(f in stored for p in registry if p.live for f in p.fields)
+    return not shared and not any(p.adds_rows for p in registry)
+
+
+def cached_market_watch(
+    con: duckdb.DuckDBPyConnection, snapshot_id: str, req: MarketWatchRequest, *, path: str
+) -> MarketWatchOut:
+    """GET /observations/market-watch: market_watch() with its snapshot part computed once per process and key.
+
+    A snapshot file never changes, so the response without the live providers' cells is stored per (snapshot id,
+    snapshot file, canonical request, provider registry), at most CACHE_ENTRIES of them. The entry is JSON, so no
+    caller can change it; each request parses its own copy. The live providers (`Provider.live`: state in PostgreSQL)
+    run on every request over that copy, with the rows in market_watch()'s order, and their status keeps its place:
+    the bytes equal market_watch()'s at the same moment, computed_at aside (the stored computation's time)."""
+    registry = PROVIDERS
+    if not _cacheable(registry):
+        return market_watch(con, snapshot_id, req)
+    live = tuple(p for p in registry if p.live)
+    key = (snapshot_id, path, json.dumps(req.model_dump(mode="json"), sort_keys=True), registry)
+
+    def compute() -> _Entry:
+        out, order = _market_watch(con, snapshot_id, req, tuple(p for p in registry if not p.live))
+        return out.model_dump_json().encode(), tuple(order)
+
+    body, order = _CACHE.get_or_compute(key, compute)
+    out = MarketWatchOut.model_validate_json(body)
+    if live:
+        by_id = {r.row_id: r for g in out.groups for r in g.rows}
+        fresh = iter(_run_providers(con, req, [by_id[i] for i in order], live))
+        stored = iter(out.providers)
+        out.providers = [next(fresh) if p.live else next(stored) for p in registry]
+    return out
 
 
 def _gaps(
@@ -836,11 +978,14 @@ def _same_class(row: MarketWatchRow, cell: MarketWatchCount | MarketWatchBenchma
 
 
 def _run_providers(
-    con: duckdb.DuckDBPyConnection, req: MarketWatchRequest, rows: list[MarketWatchRow]
+    con: duckdb.DuckDBPyConnection,
+    req: MarketWatchRequest,
+    rows: list[MarketWatchRow],
+    registry: tuple[Provider, ...],
 ) -> list[MarketWatchProvider]:
     out = []
     by_id = {r.row_id: r for r in rows}
-    for p in PROVIDERS:
+    for p in registry:
         try:
             module, func = p.entry.split(":")
             fn: Callable[..., ProviderResult] = getattr(importlib.import_module(module), func)

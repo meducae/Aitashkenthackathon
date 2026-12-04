@@ -3,7 +3,7 @@ import { CASE, explanation, MATRIX, oe, ROWS, row } from './fixtures.test-helper
 import { isMarketId } from './marketId'
 import { matrixRows } from './blocks/adapters'
 import { ApiProblem } from '../../api/client'
-import { assessmentCounts, decompositionOf, EVENT_TYPE_UZ, eventMarkers, eventSourceOf, filterRows, methodLabel, methodologyVersion, modelLabel, movementOf, priceTypeChoices, scopeEventOf, stateTally, supportedTogether } from './model'
+import { assessmentCounts, decompositionOf, EVENT_TYPE_UZ, eventMarkers, eventSourceOf, filterRows, calendarLabel, ENTRY_STATUS_UZ, methodLabel, methodologyVersion, modelLabel, modelRefLabel, movementOf, priceTypeChoices, scopeEventOf, stateTally, supportedTogether } from './model'
 import { assessmentOf, EVALUATION_STATUS } from './status'
 
 describe('observed against expected', () => {
@@ -154,7 +154,21 @@ describe('method and model names', () => {
 
   it('names a model and a methodology by their version number only', () => {
     expect(modelLabel('price_explanation/1.1.0')).toBe('Narx izohi modeli 1.1.0')
+    expect(modelLabel('market_dna/1.1.0')).toBe('Bozor DNKsi modeli 1.1.0')
     expect(modelLabel('other_model')).toBe('Model')
     expect(methodologyVersion('hypotheses/1.0.0')).toBe('1.0.0')
+  })
+})
+
+describe('reference names (directive 14 §15)', () => {
+  it('names a model reference, a registry status and a calendar in words', () => {
+    expect(modelRefLabel('price_explanation', 'price_explanation/1.1.0')).toBe('Narx izohi modeli 1.1.0')
+    expect(modelRefLabel('lag_model', '2.0.0')).toBe('Kechikish modeli 2.0.0')
+    expect(modelRefLabel('rule', null)).toBe('Qoida')
+    expect(ENTRY_STATUS_UZ.verified_from_source).toBe('manbadan tasdiqlangan')
+    expect(calendarLabel('observed_activity')).toBe('savdo kalendari, kuzatilgan savdo kunlari')
+    expect(calendarLabel('trading_calendar:uzex_registry_sample:observed')).toBe('savdo kalendari, kuzatilgan savdo kunlari')
+    expect(calendarLabel('official_schedule')).toBe('savdo kalendari, rasmiy savdo jadvali')
+    expect(calendarLabel('something_else')).toBe('savdo kalendari')
   })
 })

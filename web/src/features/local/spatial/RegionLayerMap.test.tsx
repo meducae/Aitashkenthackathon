@@ -67,6 +67,22 @@ afterEach(() => {
 })
 
 describe('RegionLayerMap', () => {
+  it('says a product published by district only is at district level, never «kuzatuv yo‘q», and asks no region rows', async () => {
+    const calls = mount(
+      '/issiqlik',
+      <RegionLayerMap
+        query={{ datasetId: NARXSTAT.dataset_id, productKey: NARXSTAT_KEY, productId: null, frame: null, priceType: null }}
+        title="Shakar · hafta"
+        dataClass={NARXSTAT.data_class}
+      />,
+    )
+    const t = await table()
+    expect(within(t).getAllByText('faqat tuman darajasida')).toHaveLength(14)
+    expect(within(t).queryByText('kuzatuv yo‘q')).toBeNull()
+    expect(screen.getByText(/faqat tumanlar bo‘yicha e’lon qiladi/)).toBeTruthy()
+    expect(calls.some((u) => u.pathname.endsWith('/observations/regions'))).toBe(false)
+  })
+
   it('shows the registry’s default layer, the price, and switches to the change layer as a selection in the link', async () => {
     const calls = renderAt('/monitoring')
     expect(headers(await table())).toEqual(['Hudud', 'Narx', 'O‘zgarish'])

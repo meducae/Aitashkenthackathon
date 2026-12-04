@@ -3,6 +3,9 @@
   flex-wrap: wrap;
   align-items: flex-end;
   gap: var(--tz-space-3);
+  /* A flex item of the terminal's toolbar: without this the dataset's long name sets the row's minimum width and the
+     row overflows a phone (375 px at 360 px). Now the select shrinks and its name ends in an ellipsis. */
+  min-width: 0;
 }
 
 .datasetSelect {
@@ -186,7 +189,8 @@
   all: unset;
   box-sizing: border-box;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  /* The price column may shrink, so the change chip always stays in the panel (narx06, /issiqlik at 1440). */
+  grid-template-columns: minmax(0, 1fr) minmax(0, max-content) auto;
   align-items: center;
   gap: var(--tz-space-2);
   width: 100%;
@@ -212,6 +216,22 @@
 }
 
 .watchPrice {
+  min-width: 0;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+/* A compact watch row's label: the product, then what tells its rows apart (a contract or specification). */
+.watchLabel {
+  display: grid;
+  min-width: 0;
+}
+
+/* The unit on its own line under the price, so a long one («so‘m (birlik ko‘rsatilmagan)») never pushes the chip. */
+.watchUnit {
+  display: block;
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-xs);
+  font-weight: var(--tz-weight-regular);
 }

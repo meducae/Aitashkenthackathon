@@ -70,6 +70,9 @@ MODEL_VERSION = "price_explanation/1.1.0"
 MATERIAL = 0.01  # |log change| below this is not a material move
 NEGLIGIBLE_SHARE = 0.1  # below this share of the move a factor is not "supported": a minor contribution
 MIN_TRAIN_ROWS = dl.MIN_ROWS
+# Directive 14 §12: what a run displays adds up. Its log contributions plus the residual reproduce the observed change
+# within this tolerance (log points); otherwise the run is not decomposed.
+DECOMPOSITION_TOL = 1e-6
 MIN_BENCHMARK_UNITS = 2
 _EPOCH_MONDAY = date(2000, 1, 3)  # the grid epoch of stats.obs_series
 
@@ -128,6 +131,11 @@ def pct(log_value: float | None) -> float | None:
 
 def _r(value: float | None, digits: int = 8) -> float | None:
     return None if value is None or not math.isfinite(value) else round(float(value), digits) + 0.0  # no -0.0
+
+
+def reconcile(observed: float, shown: Sequence[float], residual: float) -> float:
+    """observed − (Σ displayed log contributions + residual): zero when what the run shows adds up."""
+    return observed - (math.fsum(shown) + residual)
 
 
 def evidence_state(contribution: float, se: float, observed: float) -> str:
@@ -876,6 +884,7 @@ class Explainer:
         }
         prediction_interval = None
         residual = None
+        reconciled = True
         innovation: float | None = None
         if isinstance(fit, Fit) and valid and expected is not None:
             dof = max(len(residuals) - len(fit.columns) - (11 if seasonal else 0) - 1, 1)
@@ -885,6 +894,16 @@ class Explainer:
             var = len(event_rows) * innovation**2 + sum(se * se for _, se in components)
             sd = math.sqrt(var)
             residual = observed - expected
+            # The contributions as displayed (rounded), every factor that shows one: they must make up the expected
+            # change, so a contribution shown but not in the model total, or the reverse, is caught here.
+            shown = [c for f in self.factors.values() if (c := _r(f.contribution)) is not None]
+            check = reconcile(observed, shown, residual)
+            reconciled = abs(check) <= DECOMPOSITION_TOL
+            if not reconciled:
+                self.limitations.append(
+                    "Narx o‘zgarishi tarkibiy qismlarga ajratilmadi: ko‘rsatilgan hissalar va qoldiq kuzatilgan "
+                    f"o‘zgarishga teng emas (farq {abs(check):.1e} log punkt, chegara {DECOMPOSITION_TOL:.0e})."
+                )
             prediction_interval = Uncertainty(
                 se=_r(sd),
                 ci_low=pct(expected - dl.Z95 * sd),
@@ -907,7 +926,8 @@ class Explainer:
                     "prediction_sd": _r(sd),
                     "residual_z": _r(residual / sd) if sd > 0 else None,
                     "drivers_in_model": ", ".join(trend_and_drivers),
-                    "decomposition_check": _r(observed - (expected + residual), 12),
+                    "decomposition_check": _r(check, 12),
+                    "decomposition_tolerance": DECOMPOSITION_TOL,
                 }
             )
         else:
@@ -972,7 +992,7 @@ class Explainer:
             expected_change_pct=pct(expected) if valid else None,
             residual_change_pct=pct(residual),
             prediction_interval=prediction_interval,
-            decomposition_valid=bool(valid and expected is not None),
+            decomposition_valid=bool(valid and expected is not None and reconciled),
             factors=[f.out(observed) for f in ordered],
             unavailable_variables=self.unavailable,
             benchmark=benchmark,

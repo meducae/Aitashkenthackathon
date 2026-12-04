@@ -185,6 +185,17 @@ def parse_monitoring_csv(data: bytes, contracts: dict[str, ContractInfo] | None 
 _PERIOD = re.compile(r"Davr:\s*(\d{2}\.\d{2}\.\d{4})\s*-\s*(\d{2}\.\d{2}\.\d{4})\s*Shartnoma nomi:\s*(.*)$")
 
 
+# The page sources/fetch.py UZEX_MONITORING collects, without its window.
+MONITORING_PAGE = "https://uzex.uz/home/monitoring?contractid={cid}"
+
+
+def monitoring_page(contract_id: str) -> str:
+    """The uzex.uz monitoring page of one contract: the source URL of a stored monitoring file that came without one
+    (a collected page uploaded by hand, named monitoring_<contractid>_<date>.html as the collector names it), so its
+    rows still lead back to their page (directive 12 §3; surveillance/sources.py sets the dates)."""
+    return MONITORING_PAGE.format(cid=contract_id)
+
+
 def parse_monitoring_html(
     data: bytes, contract_id: str, url: str | None, contracts: dict[str, ContractInfo] | None = None
 ) -> Parsed:

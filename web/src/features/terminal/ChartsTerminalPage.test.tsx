@@ -55,9 +55,13 @@ const row = (product_key: string, product_label: string, pct: number, value: str
   district: null,
   product_key,
   product_label,
+  spec_label: product_key === 'sugar' ? 'shartnoma 463665' : null,
+  source_label: null,
   price_type: 'range_min',
   price_type_label: 'Minimal narx',
-  unit: 'so‘m/t',
+  // The read model's pair: the physical unit alone, and the unit the price is in (data's published-unit fix).
+  unit: 't',
+  price_unit_label: 'so‘m/t',
   freq: 'day',
   latest: { period: '2024-01-03', value },
   changes: [
@@ -176,6 +180,68 @@ describe('Price terminal (/grafik)', () => {
     expect(charts.some((c) => c.title === 'sugar · range_min')).toBe(false)
   })
 
+  it('moves on once to another price type when the product has no series for the first, never looping (narx06, fuels)', async () => {
+    const seriesCalls: URL[] = []
+    const stubSeries = (missing: (priceType: string | null) => boolean) =>
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: string) => {
+          const url = new URL(input, 'http://localhost')
+          if (url.pathname.endsWith('/observations/series')) {
+            seriesCalls.push(url)
+            if (missing(url.searchParams.get('price_type'))) {
+              return new Response(JSON.stringify({ title: 'Qator yo‘q', status: 422, detail: 'Bu narx turi uchun qator yo‘q', code: 'unprocessable' }), {
+                status: 422,
+                headers: { 'Content-Type': 'application/problem+json' },
+              })
+            }
+            return new Response(JSON.stringify(seriesResult({ title_uz: `${url.searchParams.get('product_key')} · ${url.searchParams.get('price_type')}` })), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            })
+          }
+          const body = url.pathname.endsWith('/observations/datasets') ? DATASETS : url.pathname.endsWith('/observations/market-watch') ? WATCH : {}
+          return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
+        }),
+      )
+    // Only the maximum is quoted for flour: the minimum (the primary type) answers 422, the page moves on to it.
+    stubSeries((t) => t === 'range_min')
+    renderAt('/grafik?product_key=flour&dataset_id=uzex_sugar')
+    expect(await screen.findByRole('img', { name: 'flour · range_max' })).toBeTruthy()
+    await waitFor(() => expect(nav.search).toContain('price_type=range_max'))
+  })
+
+  it('ends on the stated error when no price type has a series, after trying each once', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const url = new URL(input, 'http://localhost')
+        if (url.pathname.endsWith('/observations/series')) {
+          return new Response(JSON.stringify({ title: 'Qator yo‘q', status: 422, detail: 'Bu narx turi uchun qator yo‘q', code: 'unprocessable' }), {
+            status: 422,
+            headers: { 'Content-Type': 'application/problem+json' },
+          })
+        }
+        const body = url.pathname.endsWith('/observations/datasets') ? DATASETS : url.pathname.endsWith('/observations/market-watch') ? WATCH : {}
+        return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }),
+    )
+    renderAt('/grafik?product_key=flour&dataset_id=uzex_sugar')
+    expect(await screen.findByRole('heading', { name: 'Narx qatori yuklanmadi' })).toBeTruthy()
+    const calls = (fetch as unknown as { mock: { calls: [string][] } }).mock.calls.map(([u]) => new URL(u, 'http://localhost'))
+    const types = calls.filter((u) => u.pathname.endsWith('/observations/series')).map((u) => u.searchParams.get('price_type'))
+    expect(new Set(types)).toEqual(new Set(['range_min', 'range_max']))
+    expect(types.length).toBeLessThanOrEqual(3)
+  })
+
+  it('keeps the change chip in a narrow watch: the price may shrink and its unit sits under it (narx06)', async () => {
+    const { readFileSync } = await import('node:fs')
+    const css = readFileSync('src/features/terminal/ChartsTerminal.module.css', 'utf8')
+    expect(css).toMatch(/\.watchQuote \{[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(0, max-content\) auto;/)
+    expect(css).toMatch(/\.watchPrice \{[^}]*min-width: 0;/)
+    expect(css).toMatch(/\.watchUnit \{[^}]*display: block;/)
+  })
+
   it('opens on the first product when nothing in the dataset moved', async () => {
     stubApi(watchOf(row('sugar', 'Shakar', 0, '9050000'), row('flour', 'Un', 0.002, '4100000')))
     renderAt('/grafik')
@@ -262,7 +328,10 @@ describe('Price terminal (/grafik)', () => {
     expect(items[0].getAttribute('aria-pressed')).toBe('true')
     expect(items[0].textContent).toContain('02.01–03.01')
     // The quote above the chart: the row's latest price, unit and change, coloured by direction.
-    const quote = (await screen.findByText('so‘m/t', { selector: 'span' })).closest('p')!
+    // The quote is the paragraph above the chart (the watch rows print their units too).
+    const quote = (await screen.findAllByText('so‘m/t', { selector: 'span' })).map((u) => u.closest('p')).find(Boolean)!
+    // The quote prints the price unit (so‘m/t), never the bare physical unit (t): the supervisor's «12 223 kg».
+    expect(quote.querySelector('span:nth-child(2)')?.textContent).toBe('so‘m/t')
     expect(quote.querySelector('[data-direction="up"]')).not.toBeNull()
     await user.click(items[2])
     await waitFor(() => expect(screen.getByTestId('dna').textContent).toBe('uzex_sugar|flour|range_min|null'))
@@ -270,6 +339,9 @@ describe('Price terminal (/grafik)', () => {
     const watch = screen.getByRole('list', { name: 'Kuzatilgan narxlar: narxlar' })
     const rows = within(watch).getAllByRole('button')
     expect(rows).toHaveLength(3)
+    // Each row states the unit the API gives, and what tells rows of one product apart (narx06 W1, W3).
+    expect(rows.find((r) => r.textContent?.startsWith('Shakar'))?.textContent).toContain('so‘m/t')
+    expect(rows.find((r) => r.textContent?.startsWith('Shakar'))?.textContent).toContain('shartnoma 463665')
     expect(rows.find((r) => r.getAttribute('aria-current') === 'true')?.textContent).toContain('Un')
     await user.click(rows.find((r) => r.textContent?.startsWith('Tuz'))!)
     await waitFor(() => expect(screen.getByTestId('dna').textContent).toBe('uzex_sugar|salt|range_min|null'))

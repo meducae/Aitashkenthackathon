@@ -16,7 +16,9 @@ from sqlalchemy import delete, insert, select, update
 
 from xray.db.schema import ana
 from xray.db.schema.ops import jobs as jobs_table
+from xray.modules.market_dna.estimate import MIN_SAMPLE, NO_MINIMUM
 from xray.modules.market_dna.jobs import KIND
+from xray.modules.market_dna.labels import PARAMETER_LABELS
 from xray.modules.market_dna.testing import TRUTH, build_dna_world
 from xray.modules.ops import jobs
 from xray.warehouse import access
@@ -118,6 +120,27 @@ def test_estimate_store_and_read_versions(client, users, engine, world_snapshot:
     assert latest["total"] == 1 and history["total"] == 2
     assert latest["items"][0]["id"] != profile["id"]
     assert {p["id"] for p in history["items"]} == {profile["id"], latest["items"][0]["id"]}
+
+
+def test_every_parameter_has_its_required_sample_registered() -> None:
+    assert set(MIN_SAMPLE) | NO_MINIMUM == set(PARAMETER_LABELS)  # stated for each, or exempt as a count
+    assert not set(MIN_SAMPLE) & NO_MINIMUM
+    assert all(n > 0 and basis for n, basis in MIN_SAMPLE.values())
+
+
+def test_stored_parameters_state_their_required_sample(client, users, engine, world_snapshot: str) -> None:  # type: ignore[no-untyped-def]
+    users.login(client, ["data_operator"])
+    _estimate(client, engine, ["R1"])
+    page = client.get(f"{BASE}/profiles", params={"dataset_id": TRUTH.dataset_id, "entity_id": "R1"}).json()
+    params = {p["parameter_id"]: p for p in page["items"][0]["parameters"]}
+    frequency = params["price_change_frequency"]
+    assert (frequency["min_n"], frequency["min_n_basis"]) == (10, "yaroqli ketma-ket interval")
+    assert params["wholesale_long_run"]["min_n"] == 24  # the driver model's minimum rows
+    assert params["fx_long_run"]["min_n"] == 24  # stated also where the parameter was not identified
+    assert (
+        params["observation_coverage"]["min_n"] is None
+        and params["observation_coverage"]["min_n_basis"] is None
+    )
 
 
 def test_profiles_are_filtered_on_their_dataset_column(client, users, engine, world_snapshot: str) -> None:  # type: ignore[no-untyped-def]

@@ -347,6 +347,23 @@ def _plan_coordination(
                 )
 
 
+CONTAMINATION_WINDOW_DAYS = 7  # a wrong record enters the day-on-day changes of its day and the next, and the
+# week-on-week changes of its week and the next: day + 7 always falls in the next week
+
+
+def contamination_factor(seed: int, shape: tuple[int, int, int], rate: float) -> np.ndarray | None:
+    """Recorded price / true price of the unit-error records, per (day, agent, product): x1000 or /1000 where a record
+    is contaminated, 1 elsewhere; None at rate 0. One run-level stream (identical for every replicate and both
+    variants), read by the artefact's observations (artifacts.observation_model) and by the truth (_plan_mechanisms),
+    so the two always name the same records."""
+    if rate <= 0:
+        return None
+    rng = run_stream(seed, "contamination")
+    hit = rng.random(shape) < rate
+    up = rng.random(shape) < 0.5
+    return np.where(hit, np.where(up, 1000.0, 0.001), 1.0)
+
+
 def _plan_mechanisms(
     spec: ScenarioSpecV1,
     mech: EvaluationMechanisms,
@@ -446,6 +463,24 @@ def _plan_mechanisms(
             truth[v].append(event)
 
     plan.contaminated_rate = mech.contaminated_rate
+    contaminated = contamination_factor(spec.seed, (horizon, n, k_count), mech.contaminated_rate)
+    if contaminated is not None:
+        # one event per day and product with every agent whose record carries the unit error (a record that is also
+        # missing yields no observation, so its event explains no card)
+        hit = contaminated != 1.0
+        for day, k in zip(*np.nonzero(hit.any(axis=1)), strict=True):
+            wrong = np.flatnonzero(hit[day, :, k])
+            event = _event(
+                "contaminated_records",
+                [population.agent_ids[i] for i in wrong],
+                sorted({population.owner_ids[i] for i in wrong}),
+                spec.products[k],
+                sorted({population.regions[population.region_idx[i]] for i in wrong}),
+                int(day),
+                min(horizon - 1, int(day) + CONTAMINATION_WINDOW_DAYS),
+            )
+            for v in all_variants:
+                truth[v].append(event)
 
 
 def _plan_promotions(
@@ -464,6 +499,7 @@ def _plan_promotions(
     on = np.zeros((horizon, population.n), dtype=bool)
     owners = sorted({int(population.owner_idx[i]) for i in agents})
     offsets = {o: 0 if promo.synchronized_end else int(rng.integers(0, promo.every_days)) for o in owners}
+    starts: dict[int, list[int]] = {}
     ends: dict[int, list[int]] = {}
     for owner in owners:
         members = np.flatnonzero(population.owner_idx == owner)
@@ -471,25 +507,29 @@ def _plan_promotions(
         while start < horizon:
             end = min(horizon - 1, start + promo.duration_days - 1)
             on[start : end + 1, members] = True
+            starts.setdefault(start, []).extend(int(m) for m in members)
             if end + 1 < horizon:
                 ends.setdefault(end + 1, []).extend(int(m) for m in members)
             start += promo.every_days
     plan.promo_on = on
     plan.promo_discount = promo.discount_pct / 100.0
-    for day, ended in sorted(ends.items()):
-        event = _event(
-            "promotion_end",
-            [population.agent_ids[i] for i in ended],
-            sorted({population.owner_ids[i] for i in ended}),
-            "*",
-            sorted({population.regions[population.region_idx[i]] for i in ended}),
-            day,
-            min(horizon - 1, day + 6),
-            "up",
-        )
-        for product in spec.products:
-            for v in variants:
-                truth[v].append({**event, "product_key": product})
+    # the discount starts (a cut) and ends (a rise) for every member at once: both are promotion effects, written to
+    # the truth so that a card at either is attributed to the promotion and not left unexplained
+    for mechanism, direction, days in (("promotion_start", "down", starts), ("promotion_end", "up", ends)):
+        for day, together in sorted(days.items()):
+            event = _event(
+                mechanism,
+                [population.agent_ids[i] for i in together],
+                sorted({population.owner_ids[i] for i in together}),
+                "*",
+                sorted({population.regions[population.region_idx[i]] for i in together}),
+                day,
+                min(horizon - 1, day + 6),
+                direction,
+            )
+            for product in spec.products:
+                for v in variants:
+                    truth[v].append({**event, "product_key": product})
 
 
 def _plan_structural_truth(

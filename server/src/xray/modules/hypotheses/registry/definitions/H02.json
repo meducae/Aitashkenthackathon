@@ -3,6 +3,127 @@
   "family": "currency",
   "versions": [
     {
+      "version": "1.1.0",
+      "methodology_version": "hypotheses/1.0.0",
+      "status": "active",
+      "title_uz": "Valyuta kursining uzatilishi",
+      "title_en": "Exchange rate transmission",
+      "mechanism_uz": "Kuzatilgan narx harakati import qilinadigan mahsulot yoki xomashyoga ta’sir qiluvchi USD/UZS kursi o‘zgarishiga mos keladi.",
+      "applicable_event_types": [
+        "sudden_price_increase",
+        "persistent_price_increase",
+        "structural_change_point",
+        "abnormal_benchmark_deviation",
+        "unusual_price_decrease",
+        "repeated_parallel_movement",
+        "analyst_interval"
+      ],
+      "applicable_market_types": [
+        "retail",
+        "wholesale",
+        "exchange"
+      ],
+      "required_observations": [
+        {
+          "requirement_id": "H02.R1",
+          "kind": "factor",
+          "label_uz": "Rasmiy USD/UZS kursi",
+          "rule_uz": "Shu ma’lumot sinfi oilasidagi rasmiy kurs (kuzatilgan ma’lumot uchun MB kursi; sintetik to‘plam uchun uning o‘z kurslari).",
+          "parameters": {}
+        }
+      ],
+      "minimum_data_requirements": [
+        {
+          "requirement_id": "H02.R2",
+          "kind": "history",
+          "label_uz": "Hodisagacha kurs bilan tarix",
+          "rule_uz": "Kurs ham kuzatilgan kamida 24 ta yaroqli Δlog qator (lag bilan).",
+          "parameters": {
+            "min_rows": 24
+          }
+        },
+        {
+          "requirement_id": "H02.R3",
+          "kind": "history",
+          "label_uz": "Kurs omili aniqlanadi",
+          "rule_uz": "Kamida 5 ta informativ kurs o‘zgarishi, doimiy drift emas.",
+          "parameters": {
+            "min_informative": 5
+          }
+        },
+        {
+          "requirement_id": "H02.R4",
+          "kind": "document",
+          "label_uz": "Mahsulotning import ulushi",
+          "rule_uz": "Mahsulot yoki xomashyosining import ulushi haqidagi ma’lumot; mavjud bo‘lmasa, har bir mahsulot bir xil ta’sirlanadi deb taxmin qilinmaydi.",
+          "parameters": {}
+        }
+      ],
+      "time_granularity": [
+        "day",
+        "week",
+        "month"
+      ],
+      "expected_implications_uz": [
+        "Kurs o‘zgarishi narx o‘zgarishidan oldin keladi (namunadan tashqari tanlangan lag)."
+      ],
+      "method_id": "explanation.exchange_rate_pass_through",
+      "method_version": "1.1.0",
+      "testing_methodology_uz": "Narx izohi dvigatelidagi usd_uzs omili (ulgurji narx bilan birgalikda baholanadi: qisman ta’sirlar, ikki marta hisoblanmaydi); lag profili namunadan tashqari tanlanadi. Musbat va manfiy kurs shoklari asimmetriyasi bu versiyada baholanmaydi (cheklov sifatida ko‘rsatiladi).",
+      "supporting_conditions_uz": [
+        "Kurs hissasining 95 % oralig‘i harakat tomonida noldan yuqori va harakatning kamida 10 % ini tushuntiradi."
+      ],
+      "contradicting_conditions_uz": [
+        "Kurs hissasining oralig‘i harakatga qarama-qarshi tomonda yoki harakatning 10 % idan kamini tushuntiradi."
+      ],
+      "known_confounders_uz": [
+        "Kurs ta’siri ulgurji narx orqali allaqachon o‘tgan bo‘lishi mumkin (H01).",
+        "Korrelyatsiya import xarajatining haqiqiy isboti emas."
+      ],
+      "alternative_hypothesis_ids": [
+        "H01",
+        "H03",
+        "H12"
+      ],
+      "falsification_conditions_uz": [
+        "Kurs hodisa oynasida va lag davomida sezilarli o‘zgarmagan."
+      ],
+      "applicability_restrictions_uz": [
+        "Mahsulotning import ulushi noma’lum bo‘lsa, natija statistik bog‘liqlik sifatida beriladi."
+      ],
+      "evidence_request_templates": [
+        {
+          "template_id": "H02.import_exposure",
+          "requirement_id": "H02.R4",
+          "requested_evidence_uz": "Mahsulot yoki uning asosiy xomashyosining import ulushi va valyutadagi xarid shartnomalari (davr bo‘yicha).",
+          "reason_uz": "Kurs bilan bog‘liqlik haqiqiy import xarajatini isbotlamaydi; import ulushisiz uzatish taxmin bo‘lib qoladi.",
+          "expected_value_uz": "Valyuta uzatishi (H02) va ulgurji shokni (H01) ajratadi.",
+          "distinguishes": [
+            "H02",
+            "H01"
+          ],
+          "default_availability": "requires_authorization",
+          "operational_relevance": 2,
+          "practical_availability": 1
+        },
+        {
+          "template_id": "H02.fx_history",
+          "requirement_id": "H02.R2",
+          "requested_evidence_uz": "MB rasmiy USD/UZS kunlik arxivi hodisagacha kamida 24 davr uchun (cbu.uz).",
+          "reason_uz": "Joriy snapshotda kurs tarixi uzatishni baholash uchun yetarli emas.",
+          "expected_value_uz": "Valyuta uzatishini baholashga imkon beradi.",
+          "distinguishes": [
+            "H02"
+          ],
+          "default_availability": "public_source_not_ingested",
+          "operational_relevance": 2,
+          "practical_availability": 3
+        }
+      ],
+      "counterfactual_mechanism": "usd_uzs",
+      "gates": []
+    },
+    {
       "version": "1.0.0",
       "methodology_version": "hypotheses/1.0.0",
       "status": "active",

@@ -62,6 +62,7 @@ EXPECTED = {
     "supply_disruption": "common_shock",
     "local_demand": "common_shock",
     "chain_central_pricing": "same_owner",
+    "promotion_start": "promotion_effect",  # with one calendar, promotions also start together (a joint cut)
     "promotion_end": "promotion_effect",
     "price_leadership": "leader_follower",
     "independent_increase": "independent_move",

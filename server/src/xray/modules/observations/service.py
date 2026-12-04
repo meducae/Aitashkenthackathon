@@ -46,6 +46,7 @@ from xray.contracts.results import (
 from xray.core.errors import NotFound, UnprocessableData
 from xray.core.schemas import DataContext, Eligibility, Provenance, is_demo_dataset
 from xray.core.timeutil import utcnow
+from xray.modules.observations.units import published_units, to_published
 from xray.modules.sources import catalog, products
 from xray.modules.sources import regions as region_ref
 from xray.modules.sources.adapters.common import UNKNOWN_UNIT
@@ -216,6 +217,9 @@ def datasets(
     by_dataset: dict[str, list[tuple[Any, ...]]] = {}
     for r in rows:
         by_dataset.setdefault(r[0], []).append(r)
+    shown = published_units(
+        con, list(by_dataset)
+    )  # retail keys in their source's own unit (observations/units.py)
     out = []
     for dataset_id, items in by_dataset.items():
         meta = _dataset_meta(con, dataset_id)
@@ -239,7 +243,12 @@ def datasets(
         )
         # One label when every key states the same unit (None: the source states none); otherwise MIXED_UNITS, and
         # each series response carries its own unit.
-        unit_labels = {r[5] if r[6] != UNKNOWN_UNIT else None for r in items}
+        unit_labels = {
+            shown[(dataset_id, r[1])].label
+            if (dataset_id, r[1]) in shown
+            else (r[5] if r[6] != UNKNOWN_UNIT else None)
+            for r in items
+        }
         levels = {t: _type_geography(meta[1], [r for r in items if r[2] in _members(t)]) for t in types}
         known = [g for g in levels.values() if g]
         geography = min(known, key=COARSE_FIRST.index) if known else None
@@ -414,17 +423,21 @@ def series(con: duckdb.DuckDBPyConnection, snapshot_id: str, req: ObservationSer
         ids_sql = f"SELECT observation_id FROM obs.price_observations WHERE {where} AND eligible ORDER BY 1"
     values = {r[0]: r for r in con.execute(sql, params).fetchall()}
     ids = [r[0] for r in con.execute(ids_sql, params).fetchall()]
+    # a retail key reads in its source's own unit (observations/units.py), as on every other surface
+    shown = published_units(con, [req.dataset_id]).get((req.dataset_id, req.product_key))
     rows: list[list[Any]] = []
     for p in periods:
         v = values.get(p)
         if is_range:
-            rows.append([p.isoformat(), _dec(v[1]) if v else None, _dec(v[2]) if v else None,
+            rows.append([p.isoformat(), _dec(to_published(v[1], shown)) if v else None,
+                         _dec(to_published(v[2], shown)) if v else None,
                          int(v[3]) if v else 0, int(v[4]) if v else 0])  # fmt: skip
         else:
             rows.append(
-                [p.isoformat(), _dec(v[1]) if v else None, int(v[3]) if v else 0, int(v[4]) if v else 0]
-            )
-    unit_out = None if unit == UNKNOWN_UNIT else unit_label
+                [p.isoformat(), _dec(to_published(v[1], shown)) if v else None, int(v[3]) if v else 0,
+                 int(v[4]) if v else 0]
+            )  # fmt: skip
+    unit_out = shown.label if shown else (None if unit == UNKNOWN_UNIT else unit_label)
     product_label = con.execute(
         "SELECT label_uz FROM norm.product_keys WHERE product_key = ?", [req.product_key]
     ).fetchone()
@@ -791,6 +804,8 @@ def regions(
     unit_key = "o.entity_id" if level == "district" else "o.region_id"
     values: dict[tuple[date, Any], tuple[Any, ...]] = {}
     ids: list[str] = []
+    # a retail key reads in its source's own unit (observations/units.py), the same number as its series
+    shown = published_units(con, [req.dataset_id]).get((req.dataset_id, req.product_key))
     if chosen is not None:
         wanted = [p for p in (chosen, previous) if p is not None]
         for r in con.execute(
@@ -803,7 +818,7 @@ def regions(
                 FROM per_entity GROUP BY 1, 2""",
             [*params, *wanted],
         ).fetchall():
-            values[(r[0], r[1])] = r[2:]
+            values[(r[0], r[1])] = (r[2], to_published(r[3], shown), *r[4:])
         ids = [
             r[0]
             for r in con.execute(
@@ -878,7 +893,7 @@ def regions(
             WHERE {unit_key.replace("o.", "")} IS NOT NULL GROUP BY 1, 2""",
         params,
     ).fetchall():
-        domain[r[0]][r[1]] = Decimal(str(r[2]))
+        domain[r[0]][r[1]] = to_published(Decimal(str(r[2])), shown) or Decimal(0)
     all_values = [v for by_unit in domain.values() for v in by_unit.values()]
     ordered = sorted(domain)
     pct_max: Decimal | None = None
@@ -920,7 +935,7 @@ def regions(
             rows.append([entity_id, labels.get(entity_id) or entity_id, now[0], region_label(now[0]), _dec(now[1]),
                          _dec(before[1]) if before else None, change, pct, int(now[2]),
                          *published_cells(entity_id)])  # fmt: skip
-    unit_out = None if unit == UNKNOWN_UNIT else unit_label
+    unit_out = shown.label if shown else (None if unit == UNKNOWN_UNIT else unit_label)
     money = {"unit": unit_out, "currency": "UZS"}
     head = (
         [

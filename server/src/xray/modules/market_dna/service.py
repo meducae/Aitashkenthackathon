@@ -19,7 +19,7 @@ from xray.core.errors import NotFound, UnprocessableData
 from xray.core.ids import uuid7
 from xray.core.schemas import DataContext, Page, Provenance
 from xray.db.schema import ana
-from xray.modules.market_dna.estimate import MODEL_VERSION, Estimator, ProfileDraft
+from xray.modules.market_dna.estimate import MIN_SAMPLE, MODEL_VERSION, Estimator, ProfileDraft
 from xray.modules.market_dna.labels import label_for
 from xray.modules.screening.stats.common import REGISTRY_SAMPLE, REGISTRY_SAMPLE_LABEL
 from xray.modules.screening.stats.obs_series import (
@@ -207,6 +207,8 @@ def _parameter(row: Any) -> DnaParameterOut:
         model_version=row.model_version,
         status=row.status,
         note_uz=row.note_uz,
+        min_n=MIN_SAMPLE[row.parameter_id][0] if row.parameter_id in MIN_SAMPLE else None,
+        min_n_basis=MIN_SAMPLE[row.parameter_id][1] if row.parameter_id in MIN_SAMPLE else None,
     )
 
 

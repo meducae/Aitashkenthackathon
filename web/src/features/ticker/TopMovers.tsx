@@ -8,6 +8,7 @@
  */
 import { useMemo } from 'react'
 import { Link } from 'react-router'
+import { formatDate } from '../../lib/format'
 import { useTerminalState } from '../../workspace/terminal'
 import {
   changeText,
@@ -58,7 +59,7 @@ function TopMoversView({ query, datasetId, renderItem }: ViewProps) {
   // The ticker beside it states the read model's errors; a body without groups is not a market watch.
   if (watch.isError || !Array.isArray(watch.data?.groups)) return null
   const group = pickGroup(tickerGroups(watch.data, datasetId))
-  const ranked = group ? rankMovers(group.rows) : { rises: [], falls: [] }
+  const ranked = group ? rankMovers(group.rows) : { rises: [], falls: [], window: null, leftOut: 0 }
   if (!group || (!ranked.rises.length && !ranked.falls.length)) {
     return <p className={styles.empty}>Tanlangan doirada taqqoslanadigan narx o‘zgarishi yo‘q.</p>
   }
@@ -66,6 +67,14 @@ function TopMoversView({ query, datasetId, renderItem }: ViewProps) {
   return (
     <section className={styles.strip} aria-label="Eng ko‘p o‘zgarganlar">
       {!observed && <p className={styles.groupNote}>{group.group.label}</p>}
+      {ranked.window && (
+        // One window for every ranked change (narx06 W2); rows measured over another one are counted, not ranked.
+        <p className={styles.groupNote}>
+          {ranked.window.from ? `${formatDate(ranked.window.from)}–${formatDate(ranked.window.to)}` : formatDate(ranked.window.to)} oralig‘idagi
+          o‘zgarishlar
+          {ranked.leftOut > 0 ? ` · boshqa oraliqdagi ${ranked.leftOut} ta qator reytingga kiritilmadi` : ''}
+        </p>
+      )}
       {(
         [
           ['up', 'Eng ko‘p oshgan', ranked.rises],

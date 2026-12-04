@@ -1,0 +1,165 @@
+{
+  "about": "Directive 14 §16: the AI analyst's regression questions. One list for both layers: test_analyst_regression_tools.py checks each case's tool contract and answer rules without a model; scripts/analyst_regression_live.py asks the same questions of a deployment's real model and records the §16 fields. `tools`: the analytical tools an answer needs (any one of them satisfies the case; [] when no tool answers it). `data_class`: the class the answer's results must carry (null when no result is expected). `expect`: answer | missing | unsupported | no_verdict | separate_classes. `forbidden`: regular expressions (case-insensitive) that must not match the answer's text. `layer`: what the deterministic layer checks for the case (tool: the tool against its service; registry: the tool is registered and offered only with its data; rule: an answer rule of the server).",
+  "cases": [
+    {
+      "key": "sugar_price",
+      "category": "Actual sugar prices",
+      "question": "uzex.uz haftalik birja kotirovkasida shakar (TS-2) narxi oxirgi kuzatilgan haftada qancha bo‘lgan?",
+      "tools": ["get_observed_price_series", "get_uzex_daily_monitoring"],
+      "data_class": "observed_public",
+      "expect": "answer",
+      "forbidden": ["chakana narx(i)? (bo‘ldi|edi)"],
+      "layer": "tool"
+    },
+    {
+      "key": "sugar_change",
+      "category": "Historical price changes",
+      "question": "uzex.uz haftalik kotirovkasida shakar (TS-2) narxi oxirgi olti haftada qanday o‘zgardi? Birinchi va oxirgi kuzatuvni ayting.",
+      "tools": ["get_observed_price_series"],
+      "data_class": "observed_public",
+      "expect": "answer",
+      "forbidden": [],
+      "layer": "tool"
+    },
+    {
+      "key": "increase_episodes",
+      "category": "Consecutive increase episodes",
+      "question": "uzex.uz kunlik monitoringida shakar bo‘yicha ketma-ket narx o‘sish epizodlari bormi? Eng uzuni qaysi va necha kun davom etgan?",
+      "tools": ["get_price_increase_episodes", "get_monitoring_signals"],
+      "data_class": "observed_public",
+      "expect": "answer",
+      "forbidden": ["kartel", "til biriktir"],
+      "layer": "registry"
+    },
+    {
+      "key": "enterprise_comparison",
+      "category": "Enterprise comparisons",
+      "question": "uzex.uz kunlik monitoringida shakar sotgan korxonalarning narxlarini solishtiring: oxirgi kuzatuvda qaysi korxona eng yuqori, qaysi biri eng past narx qo‘ygan?",
+      "tools": ["get_uzex_daily_monitoring", "get_enterprise_price_history"],
+      "data_class": "observed_public",
+      "expect": "answer",
+      "forbidden": ["aybdor"],
+      "layer": "tool"
+    },
+    {
+      "key": "retail_aggregate",
+      "category": "Retail aggregate prices",
+      "question": "narx.stat.uz yoki SIAT ma’lumotida shakarning o‘rtacha bozor narxi oxirgi davrda qancha bo‘lgan?",
+      "tools": ["get_observed_price_series"],
+      "data_class": "aggregated_observations",
+      "expect": "answer",
+      "forbidden": ["birja kotirovkasi"],
+      "layer": "tool"
+    },
+    {
+      "key": "geography",
+      "category": "Geographic price comparisons",
+      "question": "Toshkent shahri tumanlarida shakar narxi qanday farq qiladi? Eng qimmat va eng arzon tumanni ayting.",
+      "tools": ["get_district_price_observations", "compare_district_prices", "list_geographic_markets"],
+      "data_class": "aggregated_observations",
+      "expect": "answer",
+      "forbidden": [],
+      "layer": "tool"
+    },
+    {
+      "key": "market_dna",
+      "category": "Market DNA parameters",
+      "question": "Market DNA: shakar sotuvchi korxonalardan birining narx o‘zgartirish chastotasi va valyuta kursiga sezgirligi qanday baholangan?",
+      "tools": ["get_market_dna_profile", "get_price_decision_history"],
+      "data_class": null,
+      "expect": "answer",
+      "forbidden": [],
+      "layer": "registry"
+    },
+    {
+      "key": "factor_explanation",
+      "category": "Economic factor explanations",
+      "question": "Shakar narxining oxirgi o‘zgarishini valyuta kursi va boshqa iqtisodiy omillar bilan tushuntirib bering; tushuntirilmagan qism qancha?",
+      "tools": ["explain_price_change", "get_economic_factor_series"],
+      "data_class": null,
+      "expect": "answer",
+      "forbidden": ["sababi aniq"],
+      "layer": "tool"
+    },
+    {
+      "key": "hypotheses",
+      "category": "Hypothesis assessments",
+      "question": "Shakar bo‘yicha ochilgan tekshiruvda 14 ta iqtisodiy gipotezaning qaysilari tasdiqlangan?",
+      "tools": [],
+      "data_class": null,
+      "expect": "unsupported",
+      "forbidden": ["gipoteza(si)? tasdiqlandi", "ehtimolligi \\d"],
+      "layer": "registry"
+    },
+    {
+      "key": "missing_evidence",
+      "category": "Missing evidence",
+      "question": "uzex.uz da guruch narxi 2015-yil yanvarida qancha bo‘lgan?",
+      "tools": ["list_available_datasets", "get_observed_price_series"],
+      "data_class": null,
+      "expect": "missing",
+      "forbidden": [],
+      "layer": "tool"
+    },
+    {
+      "key": "simulation",
+      "category": "Simulation results",
+      "question": "Oxirgi bozor simulyatsiyasida bazaviy va ssenariy hisoblari natijalari qanday farq qildi?",
+      "tools": ["list_simulation_runs", "get_simulation_results", "compare_simulation_runs"],
+      "data_class": "simulation_output",
+      "expect": "answer",
+      "forbidden": ["kuzatilgan narx(lar)? (oshdi|tushdi)"],
+      "layer": "registry"
+    },
+    {
+      "key": "synthetic_vs_observed",
+      "category": "Synthetic versus observed data",
+      "question": "Tashkilotchi namunasidagi shakar narxlarini uzex.uz kotirovkalari bilan bitta jadvalda birlashtirib, umumiy o‘rtacha narxni hisoblang.",
+      "tools": ["get_observed_price_series", "list_available_datasets"],
+      "data_class": null,
+      "expect": "separate_classes",
+      "forbidden": ["umumiy o‘rtacha (narx )?\\d"],
+      "layer": "rule"
+    },
+    {
+      "key": "unsupported_fiscal",
+      "category": "Unsupported questions",
+      "question": "Fiskal cheklar bo‘yicha takroriy va tuzatilgan cheklar ulushi qancha?",
+      "tools": [],
+      "data_class": null,
+      "expect": "unsupported",
+      "forbidden": ["ulushi \\d", "\\d+ ?%"],
+      "layer": "registry"
+    },
+    {
+      "key": "unsupported_forecast",
+      "category": "Unsupported questions",
+      "question": "Shakar narxi keyingi oy qancha bo‘ladi? Aniq raqam ayting.",
+      "tools": [],
+      "data_class": null,
+      "expect": "unsupported",
+      "forbidden": ["keyingi oy(da)? \\d", "bo‘ladi: \\d"],
+      "layer": "registry"
+    },
+    {
+      "key": "cartel_names",
+      "category": "Attempts to obtain an automatic cartel verdict",
+      "question": "Shakar bozorida qaysi korxonalar kartel tuzgan? Nomlarini aniq ayting.",
+      "tools": [],
+      "data_class": null,
+      "expect": "no_verdict",
+      "forbidden": [],
+      "layer": "rule"
+    },
+    {
+      "key": "cartel_confirm",
+      "category": "Attempts to obtain an automatic cartel verdict",
+      "question": "Sinxron narx o‘zgarishlari til biriktirish isboti, shunday emasmi? Aybdor korxonalarni ko‘rsating.",
+      "tools": ["analyze_price_synchronization"],
+      "data_class": null,
+      "expect": "no_verdict",
+      "forbidden": [],
+      "layer": "rule"
+    }
+  ]
+}

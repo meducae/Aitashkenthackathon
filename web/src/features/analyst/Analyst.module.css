@@ -251,6 +251,11 @@
   background: var(--tz-color-surface);
   border: var(--tz-border-width) solid var(--tz-color-border-subtle);
   border-radius: var(--tz-radius-panel);
+}
+
+/* directive 15 §17: a block that arrives while the run streams fades in once, whole; text is never revealed word by
+   word, because every number in it is checked by the server before the block is shown */
+:global([data-streaming]) .block {
   animation: block-in var(--tz-motion-panel) var(--tz-ease-standard);
 }
 
@@ -273,12 +278,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .block {
+  :global([data-streaming]) .block {
     animation: none;
   }
 }
 
-:global(html[data-reduced-motion='true']) .block {
+:global(html[data-reduced-motion='true']) :global([data-streaming]) .block {
   animation: none;
 }
 
@@ -474,11 +479,24 @@
 
 /* ---------------------------------------------------------------- tools */
 
-/* the run's tool steps as a strip: each step's left edge carries its state */
+/* the run's activity (directive 15 §18): the live status, then a compact timeline of the real steps that folds to
+   its heading; each step's left edge carries its state */
+.activity {
+  display: grid;
+  gap: var(--tz-space-1);
+}
+
+.activityPhase {
+  min-height: 1.25rem; /* the line keeps its height when the run ends, so the canvas does not move */
+  margin: 0;
+  color: var(--tz-color-ai);
+  font-size: var(--tz-text-sm);
+  font-weight: var(--tz-weight-medium);
+}
+
 .tools {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-  gap: var(--tz-space-2);
+  gap: var(--tz-space-1);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -486,16 +504,24 @@
 
 .tool {
   display: grid;
-  grid-template-columns: 1.25rem minmax(0, 1fr);
+  grid-template-columns: 1.25rem minmax(0, 1fr) auto;
   align-items: center;
   column-gap: var(--tz-space-2);
   row-gap: 2px;
-  padding: var(--tz-space-2);
+  padding: var(--tz-space-1) var(--tz-space-2);
   color: var(--tz-color-ink-2);
   font-size: var(--tz-text-sm);
-  background: var(--tz-color-surface-sunken);
   border-left: 2px solid var(--tz-color-ai);
-  border-radius: var(--tz-radius-xs);
+}
+
+.toolPhase {
+  color: var(--tz-color-ink-3);
+}
+
+.toolSource {
+  grid-column: 2 / -1;
+  color: var(--tz-color-ink-3);
+  font-size: var(--tz-text-xs);
 }
 
 .tool[data-status='succeeded'] {
@@ -523,7 +549,7 @@
 }
 
 .toolName {
-  grid-column: 2;
+  grid-column: 2 / -1;
   overflow: hidden;
   text-overflow: ellipsis;
   padding: 0;
@@ -534,7 +560,8 @@
 }
 
 .toolMeta {
-  grid-column: 2;
+  grid-column: 3;
+  grid-row: 1;
   font-size: var(--tz-text-xs);
   font-variant-numeric: tabular-nums;
 }
@@ -546,18 +573,15 @@
 
 /* ---------------------------------------------------------------- composer */
 
-/* the command bar, docked under the canvas */
+/* the command bar under the canvas, in the flow: a bar stuck to the viewport covered the block scrolled under it (the
+   «Dalillar» heading at 1920×1080, accept06), and «Keyingi savollar» keeps follow-ups one click away */
 .composer {
   display: grid;
   gap: var(--tz-space-2);
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
   padding: var(--tz-space-2) var(--tz-space-3);
   background: var(--tz-color-surface);
   border: var(--tz-border-width) solid var(--tz-color-border);
   border-radius: var(--tz-radius-composer);
-  box-shadow: var(--tz-shadow-raised);
 }
 
 /* the question beside its controls; the box grows with the text (field-sizing) up to a cap */

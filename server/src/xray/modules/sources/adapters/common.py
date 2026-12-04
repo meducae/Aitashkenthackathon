@@ -253,10 +253,29 @@ def split_seller(contract_name: str) -> tuple[str, str]:
     if after_name:
         trailing = name[after_name.end(1) :].strip(" ,;")
         return _seller_before_form(name[: after_name.start()], after_name.group(1), trailing)
-    if "," in name:
-        head, tail = name.rsplit(",", 1)
-        return head.strip(), tail.strip()
+    cut = _last_separating_comma(name)
+    if cut is not None:
+        return name[:cut].strip(), name[cut + 1 :].strip()
     return name, ""
+
+
+def _last_separating_comma(name: str) -> int | None:
+    """The last comma that can separate a seller: outside brackets and not a decimal comma between digits. In
+    'Карбамид марка Б (в 50кг мешках, состав не меньше 46,2% азота) Ф/х "Турон"' neither comma does (2026-12-03: the
+    seller had read «2% азота) Ф/х "Турон"»), so the seller stays unknown rather than guessed."""
+    depth, cut = 0, None
+    for i, ch in enumerate(name):
+        if ch in "([":
+            depth += 1
+        elif ch in ")]":
+            depth = max(depth - 1, 0)
+        elif (
+            ch == ","
+            and depth == 0
+            and not (0 < i < len(name) - 1 and name[i - 1].isdigit() and name[i + 1].isdigit())
+        ):
+            cut = i
+    return cut
 
 
 _LEGAL_WORDS = re.compile(rf"\b(?:{_LEGAL_FORMS})\b|[\"«»“”]")

@@ -7,7 +7,7 @@ import { useMemo } from 'react'
 import { Button } from '../../design-system/components'
 import { Swap } from '../../design-system/motionPrimitives'
 import { EvidencePanel } from './EvidencePanel'
-import { type Block, NUMBER_CHECK_NOTE, blockName, blockResultIds, turnResultIds } from './model'
+import { type Block, EVIDENCE_PANEL_ID, NUMBER_CHECK_NOTE, blockName, blockResultIds, turnResultIds } from './model'
 import styles from './Analyst.module.css'
 
 interface InspectorProps {
@@ -21,7 +21,7 @@ export function Inspector({ blocks, selected, runId, onClear }: InspectorProps) 
   const block = selected !== null ? blocks[selected] : undefined
   const ids = useMemo(() => (block ? blockResultIds(block) : turnResultIds(blocks)), [block, blocks])
   return (
-    <aside className={styles.evidencePanel} aria-label="Dalillar va manbalar">
+    <aside id={EVIDENCE_PANEL_ID} tabIndex={-1} className={styles.evidencePanel} aria-label="Dalillar va manbalar">
       <h2 className={styles.panelTitle}>Dalillar va manbalar</h2>
       <div className={styles.inspectorScope}>
         <span className={styles.muted}>{block ? blockName(block) : 'Butun javob'}</span>
