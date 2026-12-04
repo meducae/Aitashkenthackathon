@@ -10,8 +10,8 @@ export function supportsWebGL(): boolean {
   return probed
 }
 
-/** Live 3D engines on the page; a Mezon beyond this keeps its poster. */
-export const MAX_LIVE_ENGINES = 3
+/** Live 3D engines on the page (one: the idle loop draws every frame); a Mezon beyond it keeps its poster. */
+export const MAX_LIVE_ENGINES = 1
 let live = 0
 
 /** Takes one of the engine slots; returns a release function, or null when all are taken. */

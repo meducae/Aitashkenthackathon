@@ -97,7 +97,7 @@ describe('Mezon motion', () => {
     expectPose(m.advance(back.end + 100), stillPose('kutish'))
   })
 
-  it('every state comes to rest within a few seconds and never loops', () => {
+  it("every state's own motion comes to rest within a few seconds (the idle loop goes on, below)", () => {
     for (const state of MEZON_STATES) {
       const m = new MezonMotion()
       m.enter(state, 0, 'x')
@@ -117,6 +117,117 @@ describe('Mezon motion', () => {
     expectPose(at, stillPose('tanlash'))
   })
 
+  it('never freezes: after the state has settled, the idle loop floats, breathes, looks around, sweeps the ring and blinks', () => {
+    const m = new MezonMotion()
+    m.enter('kutish', 0)
+    const { end } = untilRest(m, 0)
+    const poses = run(m, end, end + 18_000)
+    const range = (f: (p: MezonPose) => number) => Math.max(...poses.map(f)) - Math.min(...poses.map(f))
+    expect(range((p) => p.idle.bob)).toBeGreaterThan(0.05)
+    expect(range((p) => p.idle.breath)).toBeGreaterThan(0.9)
+    expect(range((p) => p.idle.yaw)).toBeGreaterThan(0.1)
+    expect(range((p) => p.idle.pitch)).toBeGreaterThan(0.05)
+    expect(range((p) => p.idle.spin)).toBeGreaterThan(0.4)
+    expect(Math.max(...poses.map((p) => p.idle.blink))).toBeGreaterThan(0.9)
+    expect(Math.max(...poses.map((p) => p.idle.glint))).toBeGreaterThan(0.9)
+    expect(Math.max(...poses.map((p) => Math.abs(p.idle.yaw)))).toBeLessThan(0.2) // a few degrees, not a spin
+    // Three frames half a second apart are three different poses.
+    const [a, b, c] = [0, 500, 1000].map((d) => m.advance(end + 18_100 + d))
+    expect(new Set([a!.idle.yaw, b!.idle.yaw, c!.idle.yaw]).size).toBe(3)
+    expect(new Set([a!.idle.bob, b!.idle.bob, c!.idle.bob]).size).toBe(3)
+  })
+
+  /**
+   * Two motions in step frame by frame from kutish at rest, both entering the same states; `act` applies to one only, so
+   * the difference in the look is what `act` did.
+   */
+  function twin(act: (m: MezonMotion) => void) {
+    const pair = [new MezonMotion(), new MezonMotion()] as const
+    for (const m of pair) {
+      m.enter('kutish', 0)
+      untilRest(m, 0)
+      m.advance(9000)
+    }
+    act(pair[1])
+    let clock = 9000
+    const diff = (at: number) => {
+      let poses = pair.map((m) => m.advance(clock))
+      for (; clock < at; clock = Math.min(at, clock + FRAME)) poses = pair.map((m) => m.advance(Math.min(at, clock + FRAME)))
+      const [p, q] = poses as [MezonPose, MezonPose]
+      return { yaw: q.idle.yaw - p.idle.yaw, pitch: q.idle.pitch - p.idle.pitch, acted: q }
+    }
+    const enter = (state: MezonState, at: number, key?: unknown) => {
+      diff(at)
+      for (const m of pair) m.enter(state, at, key)
+    }
+    return { diff, enter }
+  }
+
+  it('the gaze follows the pointer, eased and within a few degrees', () => {
+    const { diff } = twin((m) => m.setPointer({ x: 1, y: -1 }))
+    expect(Math.abs(diff(9000 + FRAME).yaw)).toBeLessThan(0.01) // eased, not a jump
+    const held = diff(11_000)
+    expect(held.yaw).toBeGreaterThan(0.08)
+    expect(held.yaw).toBeLessThan(0.14) // under 8 degrees
+    expect(held.pitch).toBeLessThan(-0.04) // the pointer is above: it looks up
+    expect(held.acted.idle.eyeX).toBeGreaterThan(0.02)
+  })
+
+  it('tanlash turns toward the selection (where the pointer was), then settles to a smaller turn while it holds', () => {
+    const { diff, enter } = twin((m) => m.setPointer({ x: -1, y: 0 }))
+    enter('tanlash', 10_500, 'row')
+    const turned = Math.min(...Array.from({ length: 90 }, (_, i) => diff(10_500 + (i + 1) * FRAME).yaw))
+    expect(turned).toBeLessThan(-0.25) // the pointer's turn and the selection's, toward the left
+    const holding = diff(16_000).yaw
+    expect(holding).toBeGreaterThan(turned + 0.08) // it settles back part of the way
+    expect(holding).toBeLessThan(-0.1)
+  })
+
+  it('dalil_tayyor nods and leans toward the button; tanlash ending in kutish (an error or empty result) tilts "hmm"', () => {
+    const lean = new MezonMotion()
+    lean.enter('tanlash', 0, 'a')
+    untilRest(lean, 0)
+    lean.enter('dalil_tayyor', 10_000, 'a', { x: 1, y: 0.1 })
+    const poses = run(lean, 10_000, 12_000)
+    expect(Math.max(...poses.map((p) => p.lean))).toBeGreaterThan(0.05) // the nod
+    const end = lean.advance(14_000)
+    expect(end.idle.yaw).toBeGreaterThan(0.1) // turned toward the button, on its right
+    expect(end.idle.roll).toBeLessThan(-0.03) // the top tipped toward it
+
+    const hmm = new MezonMotion()
+    hmm.enter('tanlash', 0, 'a')
+    untilRest(hmm, 0)
+    hmm.enter('kutish', 10_000)
+    const rolls = run(hmm, 10_000, 11_200).map((p) => p.idle.roll)
+    expect(Math.max(...rolls)).toBeGreaterThan(0.1)
+    expect(Math.abs(hmm.advance(14_000).idle.roll)).toBeLessThan(0.04) // and back
+  })
+
+  it('blends every change of state: no pose value jumps between two frames', () => {
+    const m = new MezonMotion()
+    m.setPointer({ x: 0.6, y: 0.2 })
+    const steps: [number, MezonState, unknown, { x: number; y: number } | null][] = [
+      [0, 'kutish', undefined, null],
+      [1200, 'tanlash', 'a', null],
+      [2400, 'dalil_tayyor', 'a', { x: 1, y: 0 }],
+      [3300, 'tanlash', 'b', null],
+      [3900, 'kutish', undefined, null],
+      [5200, 'dalil_tayyor', 'c', { x: -1, y: 0.5 }],
+    ]
+    let last: MezonPose | null = null
+    let worst = 0
+    for (let t = 0, i = 0; t < 9000; t += FRAME) {
+      while (i < steps.length && steps[i]![0] <= t) {
+        const [, state, key, toward] = steps[i++]!
+        m.enter(state, t, key, toward)
+      }
+      const pose = m.advance(t)
+      if (last) for (const k of ['yaw', 'pitch', 'roll', 'bob', 'shift'] as const) worst = Math.max(worst, Math.abs(pose.idle[k] - last.idle[k]))
+      last = pose
+    }
+    expect(worst).toBeLessThan(0.05)
+  })
+
   it('the still pose of each state is the rest pose the motion settles into', () => {
     const states: MezonState[] = ['kutish', 'tanlash', 'dalil_tayyor']
     for (const state of states) {
@@ -125,5 +236,6 @@ describe('Mezon motion', () => {
     }
     expect(stillPose('dalil_tayyor').mark).toBe(1)
     expect(stillPose('kutish').mark).toBe(0)
+    expect(Object.values(stillPose('kutish').idle).every((v) => v === 0)).toBe(true) // the posters show no loop
   })
 })
