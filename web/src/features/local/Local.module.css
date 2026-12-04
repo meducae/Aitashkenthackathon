@@ -447,6 +447,19 @@
   border-bottom: 3px double var(--tz-color-border-strong);
 }
 
+/* A rounded difference with its exact text on hover and keyboard focus (a dotted underline says so). */
+.rounded {
+  font-variant-numeric: tabular-nums;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+  cursor: help;
+}
+
+.rounded:focus-visible {
+  outline: 2px solid var(--tz-color-focus);
+  outline-offset: 2px;
+}
+
 /* The sheet's title with Mezon beside it (decision 74): the instrument sits by the evidence it opens, never on the map. */
 .sheetHeading {
   display: flex;
