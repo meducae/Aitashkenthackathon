@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, type QueryClient } from '@tanstack/react-query'
 import { getJson } from '../../api/client'
 import { formatDate, formatDecimalString, formatMonth, formatPercent } from '../../lib/format'
 import type { TerminalState } from '../../workspace/terminal'
@@ -33,13 +33,26 @@ export function tickerQuery(state: TerminalState): MarketWatchQuery {
  * The market read model for one view (decision 66: one call, the server computes every change). Refreshed every five
  * minutes while the page is visible, so a newly published observation reaches the ticker; nothing is simulated between.
  */
-export function useMarketWatch(query: MarketWatchQuery) {
-  return useQuery({
-    queryKey: ['observations', 'market-watch', query],
+/** One market read model request: its key and fetch, shared by the hook and the sign-in's prefetch. */
+export function marketWatchOptions(query: MarketWatchQuery) {
+  return {
+    queryKey: ['observations', 'market-watch', query] as const,
     queryFn: () => getJson<MarketWatchOut>(MARKET_WATCH_PATH, { ...query }),
     staleTime: 60_000,
-    refetchInterval: 5 * 60_000,
-  })
+  }
+}
+
+export function useMarketWatch(query: MarketWatchQuery) {
+  return useQuery({ ...marketWatchOptions(query), refetchInterval: 5 * 60_000 })
+}
+
+/**
+ * Warms the market read model the workspace opens on (the ticker's request, which /monitoring's movers and market
+ * watch share), so a judge's first screen does not wait for it after sign-in (review R3). A failure is left to the
+ * screen's own request, which retries and states it.
+ */
+export function prefetchMarketWatch(client: QueryClient): Promise<void> {
+  return client.prefetchQuery(marketWatchOptions({ registry: TICKER_REGISTRY }))
 }
 
 export interface TickerGroup {

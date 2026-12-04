@@ -24,7 +24,7 @@ import { changeText, dateText, directionOf, intervalText, latestChange, MARKET_W
 import type { MarketWatchOut, MarketWatchQuery } from '../ticker/types'
 import styles from './ChartsTerminal.module.css'
 import CompactWatch from './CompactWatch'
-import { datasetRows, datasetsForOrigin, largestMove, openingKey, resolveSelection, rowFor, topMovers, type Mover } from './model'
+import { datasetRows, datasetsForOrigin, largestMove, openingKey, resolveSelection, rowFor, topMovers, type Mover, priceUnitText } from './model'
 
 // Panels of other areas, each in its own chunk, reading and writing the same terminal state.
 const TerminalMapPanel = lazy(() => import('../local/spatial/TerminalMapPanel'))
@@ -295,7 +295,7 @@ function Quote({ row }: { row: NonNullable<ReturnType<typeof rowFor>> }) {
   return (
     <p className={styles.quote}>
       <span className={styles.quotePrice}>{priceText(row.latest)}</span>
-      <span className={styles.quoteUnit}>{row.unit ?? 'birlik ko‘rsatilmagan'}</span>
+      <span className={styles.quoteUnit}>{priceUnitText(row)}</span>
       {change && direction && (
         <span className={styles.change} data-direction={direction}>
           <Icon name={direction === 'up' ? 'arrow-up' : direction === 'down' ? 'arrow-down' : 'minus'} size={12} />

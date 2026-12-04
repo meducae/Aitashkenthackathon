@@ -10,6 +10,7 @@ import { useTerminalState } from '../../workspace/terminal'
 import { changeText, directionOf, latestChange, priceText, TICKER_REGISTRY, tickerGroups, useMarketWatch } from '../ticker/api'
 import type { MarketWatchRow } from '../ticker/types'
 import styles from './ChartsTerminal.module.css'
+import { priceUnitText } from './model'
 
 const TerminalMarketWatch = lazy(() => import('../intl/TerminalMarketWatch'))
 
@@ -89,7 +90,7 @@ function WatchRow({ row, current, onSelect }: { row: MarketWatchRow; current: bo
           {(row.spec_label ?? row.source_label) && <span className={styles.watchSpec}>{row.spec_label ?? row.source_label}</span>}
         </span>
         <span className={styles.watchPrice}>
-          {priceText(row.latest)} <span className={styles.watchUnit}>{row.unit ?? 'birlik ko‘rsatilmagan'}</span>
+          {priceText(row.latest)} <span className={styles.watchUnit}>{priceUnitText(row)}</span>
         </span>
         {change && direction ? (
           <span className={styles.change} data-direction={direction}>

@@ -5,7 +5,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { ApiProblem, getJson, rawFetch } from '../../api/client'
 import type { AnalyticResult, FactorSeriesRequest, ObservationDatasetOut } from '../../api/generated/contracts'
-import type { DataFreshnessOut } from '../../api/generated/openapi'
+import type { components, DataFreshnessOut } from '../../api/generated/openapi'
 import { OPEN_CASE_STATUSES } from '../uzex/api'
 import type { QueueEvent, SurveillanceScope } from './model'
 
@@ -75,6 +75,27 @@ export function useSurveillanceEvents(request: EventsRequest | null) {
   return useQuery({
     queryKey: ['surveillance', 'events', request] as const,
     queryFn: () => getJson<{ items: QueueEvent[]; total: number }>('/api/v1/surveillance/events', { ...request }),
+    enabled: request !== null,
+    staleTime: 60_000,
+  })
+}
+
+/** The scope's counts (GET /surveillance/summary): each with its label and unit (event or row), the scope and its basis. */
+export function useSurveillanceSummary(request: { dataset_id: string; scope: SurveillanceScope } | null) {
+  return useQuery({
+    queryKey: ['surveillance', 'summary', request] as const,
+    queryFn: () => getJson<components['schemas']['SurveillanceSummary']>('/api/v1/surveillance/summary', { ...request }),
+    enabled: request !== null,
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
+  })
+}
+
+/** Exchange contracts ranked on one comparable window, the dataset's last two trading days (GET /surveillance/movers). */
+export function useSurveillanceMovers(request: { dataset_id: string; scope: SurveillanceScope; limit: number } | null) {
+  return useQuery({
+    queryKey: ['surveillance', 'movers', request] as const,
+    queryFn: () => getJson<components['schemas']['SurveillanceMovers']>('/api/v1/surveillance/movers', { ...request }),
     enabled: request !== null,
     staleTime: 60_000,
   })

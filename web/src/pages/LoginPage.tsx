@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type TransitionEvent } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { getJson, problemMessage } from '../api/client'
 import { useAuth } from '../app/auth'
@@ -57,6 +58,7 @@ function safeNext(raw: string | null): string | null {
 
 export function LoginPage() {
   const { user, signIn, signInAsJudge, can } = useAuth()
+  const queryClient = useQueryClient()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   // Came here from the intro: carry the hand-over on to the workspace (decision 60).
@@ -134,6 +136,9 @@ export function LoginPage() {
     try {
       const signedIn = await signInNow()
       const perms = new Set(signedIn.permissions)
+      // The first screen's slowest request, the market read model, starts during the exit (review R3); its module loads
+      // on demand, so the sign-in page's own chunk does not grow.
+      if (perms.has('market.read')) void import('../features/ticker/api').then((m) => m.prefetchMarketWatch(queryClient))
       const to = safeNext(params.get('next')) ?? homeFor((p) => perms.has(p))
       if (isSignIn(to)) setError('Bu hisobga ish maydonida ochiq bo‘lim yo‘q.')
       else setLeaving({ to, folded: railFolded() }) // under reduced motion it goes on at once (the effect above)

@@ -42,7 +42,9 @@ import { LazyMonitoringMap3D } from '../local/spatial/LazyMonitoringMap3D'
 import { useDataFreshness, useFactor, useOpenCaseCount } from './api'
 import { MarketPanels } from './MarketPanels'
 import { Observation } from './Observation'
+import { ExchangeMovers } from './ExchangeMovers'
 import { Queue } from './Queue'
+import { ScopeLine } from './ScopeLine'
 import { SelectionRow } from './SelectionRow'
 import {
   FRESHNESS_STATUS,
@@ -199,18 +201,22 @@ export default function MonitoringPage() {
           )}
         </div>
       </div>
-      <StatusStrip
-        surveillance={surveillance}
-        surveillancePending={datasetsQ.isPending}
-        dataFreshness={canSources ? dataFreshnessQ : null}
-      />
+      {/* One compact scope line instead of the key-figure cards (directive 12 §5.1); the cards follow under «Batafsil». */}
+      {surveillance && <ScopeLine dataset={surveillance.dataset} scope={scope} />}
       <section className={styles.details} aria-labelledby="monitoring-details">
         <h2 id="monitoring-details" className={styles.detailsTitle}>
           Batafsil
         </h2>
+        <StatusStrip
+          surveillance={surveillance}
+          surveillancePending={datasetsQ.isPending}
+          dataFreshness={canSources ? dataFreshnessQ : null}
+        />
         <Suspense fallback={null}>
           <TopMovers />
         </Suspense>
+        {/* Exchange contracts ranked on their own one window (surveillance), beside the read model's movers above. */}
+        {surveillance && <ExchangeMovers dataset={surveillance.dataset} demo={surveillance.demo} scope={scope} />}
         {surveillance && <FocusCards surveillance={surveillance} />}
         <PageGrid>
           <Region span={12}>
@@ -274,7 +280,6 @@ function StatusStrip({
   const canCases = can('cases.read') || can('cases.read_all')
   const dataset = surveillance?.dataset
   const highQ = useSignals(canSignals && dataset ? highTierQuery(dataset) : null)
-  const leadsQ = useSignals(canSignals && dataset ? leadsQuery(dataset) : null)
   const episodesQ = useEpisodes(dataset ? episodesQuery(dataset) : null)
   const casesQ = useOpenCaseCount(canCases)
   const cases = sampleCases(casesQ.data)
@@ -292,7 +297,6 @@ function StatusStrip({
           unit="ta"
           meta={
             <>
-              {leadsQ.data && !leadsQ.isPlaceholderData && <span>Jami signallar: {formatNumber(leadsQ.data.total ?? 0)}</span>}
               {source}
             </>
           }

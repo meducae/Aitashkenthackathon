@@ -59,7 +59,9 @@ const row = (product_key: string, product_label: string, pct: number, value: str
   source_label: null,
   price_type: 'range_min',
   price_type_label: 'Minimal narx',
-  unit: 'so‘m/t',
+  // The read model's pair: the physical unit alone, and the unit the price is in (data's published-unit fix).
+  unit: 't',
+  price_unit_label: 'so‘m/t',
   freq: 'day',
   latest: { period: '2024-01-03', value },
   changes: [
@@ -266,6 +268,8 @@ describe('Price terminal (/grafik)', () => {
     // The quote above the chart: the row's latest price, unit and change, coloured by direction.
     // The quote is the paragraph above the chart (the watch rows print their units too).
     const quote = (await screen.findAllByText('so‘m/t', { selector: 'span' })).map((u) => u.closest('p')).find(Boolean)!
+    // The quote prints the price unit (so‘m/t), never the bare physical unit (t): the supervisor's «12 223 kg».
+    expect(quote.querySelector('span:nth-child(2)')?.textContent).toBe('so‘m/t')
     expect(quote.querySelector('[data-direction="up"]')).not.toBeNull()
     await user.click(items[2])
     await waitFor(() => expect(screen.getByTestId('dna').textContent).toBe('uzex_sugar|flour|range_min|null'))
