@@ -123,6 +123,27 @@ const routes: Handler = (url) => {
     return { body: url.searchParams.get('product_id') ? [QUOTES, NARXSTAT] : [QUOTES, NARXSTAT] }
   }
   if (p.endsWith('/surveillance/events')) return { body: { items: [], total: 0, limit: 5, offset: 0 } }
+  if (p.endsWith('/surveillance/summary')) {
+    const basket = url.searchParams.get('scope') === 'social_basket'
+    return {
+      body: {
+        dataset_id: url.searchParams.get('dataset_id'),
+        data_class: 'observed_public',
+        snapshot_id: 'snp_1',
+        run_id: 'run_1',
+        as_of: '2026-12-02',
+        scope: basket ? 'social_basket' : 'all',
+        scope_label: basket ? 'Ijtimoiy savat' : 'Barcha birja shartnomalari',
+        scope_basis: basket ? 'VMQ-716, 1-ilova: muhim tovarlar reyestri' : 'Joriy oynadagi barcha shartnomalar',
+        products: basket ? 4 : 30,
+        series: basket ? 12 : 554,
+        counts: [
+          { key: 'events_open', label: 'Ochiq hodisalar', unit: 'event', value: basket ? 2 : 9 },
+          { key: 'data_limits', label: 'Maʼlumot cheklovlari', unit: 'row', value: basket ? 40 : 498 },
+        ],
+      },
+    }
+  }
   if (p.endsWith('/observations/regions')) return { body: REGIONS }
   if (p.endsWith('/observations/series')) return { body: seriesResult() }
   if (p.endsWith('/sources/data-freshness')) return { body: DATA_FRESHNESS }
@@ -192,9 +213,8 @@ describe('MonitoringPage', () => {
       'Ochiq tekshiruvlar',
       'Kechikkan manbalar',
     ])
-    // The high tier's count from its own one-row page; the leads page gives the total under it.
+    // The high tier's count from its own one-row page (the unfiltered signal total is never shown, directive 12 §5.1).
     await waitFor(() => expect(within(strip).getByText('3')).toBeTruthy())
-    expect(await within(strip).findByText('Jami signallar: 40')).toBeTruthy()
     const high = calls.find((u) => u.pathname.endsWith('/surveillance/signals') && u.searchParams.get('tier') === 'high')!
     expect(high.searchParams.get('limit')).toBe('1')
     expect(within(strip).getByText('2')).toBeTruthy()
@@ -450,6 +470,24 @@ describe('MonitoringPage', () => {
     expect(params.has('entity')).toBe(false)
   })
 
+  it('states the scope’s counts with their units under the map, and the scope chosen there drives the counts and the queue', async () => {
+    const user = userEvent.setup()
+    const calls = stubApi(routes)
+    renderAt('/monitoring')
+    const line = await screen.findByRole('region', { name: 'Qamrov' })
+    await waitFor(() => expect(plain(line.textContent ?? '')).toContain('Ochiq hodisalar9 hodisa'))
+    expect(plain(line.textContent ?? '')).toContain('Maʼlumot cheklovlari498 qator')
+    expect(plain(line.textContent ?? '')).toContain('Barcha birja shartnomalari: Joriy oynadagi barcha shartnomalar · 02.12.2026 holatiga')
+    expect(within(line).getByRole('button', { name: 'Barcha birja shartnomalari' }).getAttribute('aria-pressed')).toBe('true')
+    await user.click(within(line).getByRole('button', { name: 'Ijtimoiy savat' }))
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toContain('scope=social_basket'))
+    await waitFor(() => expect(plain(line.textContent ?? '')).toContain('Ochiq hodisalar2 hodisa'))
+    const last = (path: string) => calls.filter((u) => u.pathname.endsWith(path)).at(-1)!
+    expect(last('/surveillance/summary').searchParams.get('scope')).toBe('social_basket')
+    await waitFor(() => expect(last('/surveillance/events').searchParams.get('scope')).toBe('social_basket'))
+    expect(screen.queryByText(/Jami signallar/)).toBeNull()
+  })
+
   it('never shows the previous dataset’s rows or totals as the next one’s while it loads', async () => {
     const user = userEvent.setup()
     const cement = { ...DATASETS.find((d) => d.dataset_id === 'uzex_sugar')!, dataset_id: 'uzex_cement', label: 'Sement savdolari' }
@@ -466,16 +504,13 @@ describe('MonitoringPage', () => {
       return routes(url)
     })
     renderAt('/monitoring')
-    const strip = screen.getByLabelText('Monitoring holati')
     expect(await screen.findByRole('table', { name: 'Davom etayotgan o‘sish epizodlari' })).toBeTruthy()
-    expect(await within(strip).findByText('Jami signallar: 40')).toBeTruthy()
 
     await user.click(screen.getByRole('button', { name: /Kuzatuv to‘plami/ }))
     await user.click(await screen.findByRole('option', { name: 'Sement savdolari' }))
     // While the cement pages load, the sugar rows, leads and totals are gone, not relabelled.
     await waitFor(() => expect(screen.queryByRole('table', { name: 'Davom etayotgan o‘sish epizodlari' })).toBeNull())
     expect(screen.queryByRole('list', { name: 'Ustuvor signallar' })).toBeNull()
-    expect(within(strip).queryByText('Jami signallar: 40')).toBeNull()
 
     release()
     expect(await screen.findByText('Maʼlumot oxirida davom etayotgan o‘sish epizodi yo‘q.')).toBeTruthy()

@@ -502,3 +502,80 @@
   align-items: center;
   gap: var(--tz-space-3);
 }
+
+/* The scope line under the map: the scope choice and its counts, one compact row, no card (directive 12 §5.1). */
+.scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tz-space-2) var(--tz-space-4);
+  min-width: 0;
+}
+
+.scopeChoice {
+  display: inline-flex;
+  border: var(--tz-border-width) solid var(--tz-color-border);
+  border-radius: var(--tz-radius-sm);
+  overflow: hidden;
+}
+
+.scopeButton {
+  padding: var(--tz-space-1) var(--tz-space-3);
+  border: 0;
+  background: var(--tz-color-surface);
+  color: var(--tz-color-ink-2);
+  font: var(--tz-type-label);
+  cursor: pointer;
+}
+
+.scopeButton + .scopeButton {
+  border-inline-start: var(--tz-border-width) solid var(--tz-color-border);
+}
+
+.scopeButton[aria-pressed='true'] {
+  background: var(--tz-color-primary-soft);
+  color: var(--tz-color-ink);
+  font-weight: var(--tz-weight-semibold);
+}
+
+.scopeButton:focus-visible {
+  outline: 2px solid var(--tz-color-focus);
+  outline-offset: -2px;
+}
+
+.scopeCounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tz-space-1) var(--tz-space-4);
+  margin: 0;
+}
+
+.scopeCount {
+  display: flex;
+  align-items: baseline;
+  gap: var(--tz-space-1);
+}
+
+.scopeCount dt {
+  color: var(--tz-color-ink-3);
+  font: var(--tz-type-meta);
+}
+
+.scopeCount dd {
+  margin: 0;
+  color: var(--tz-color-ink);
+  font-weight: var(--tz-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.scopeUnit,
+.scopeMeta {
+  color: var(--tz-color-ink-3);
+  font: var(--tz-type-meta);
+  font-weight: var(--tz-weight-regular);
+}
+
+.scopeMeta {
+  margin: 0;
+  flex-basis: 100%;
+}
