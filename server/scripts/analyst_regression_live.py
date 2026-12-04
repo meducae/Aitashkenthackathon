@@ -32,7 +32,8 @@ CASES_FILE = Path(__file__).resolve().parents[1] / "tests" / "analyst" / "regres
 TEXT_FIELDS = ("text", "title", "label", "comparison_label", "factor", "question", "description")
 TERMINAL = {"run.finished", "run.failed", "run.cancelled"}
 DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b|\b\d{2}\.\d{2}\.\d{4}\b")
-BIG_NUMBER = re.compile(r"(?<![\d.,])(\d{1,3}(?:[  ]\d{3})+|\d{4,})(?![\d.,]\d)")
+# a number as the answers write it: digits grouped by spaces, an optional decimal comma or point ("11 920 000", "11772,95")
+NUMBER = re.compile(r"(?<![\d.,])(\d{1,3}(?:[  ]\d{3})+|\d+)(?:[.,](\d+))?(?![\d])")
 
 
 @dataclass
@@ -60,6 +61,7 @@ class Record:
     seconds: float | None = None
     passed: bool = False
     reasons: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
 
 
 # ------------------------------------------------------------------------------------------------ text checks
@@ -89,18 +91,20 @@ def _norm(value: Any) -> float | None:
         return None
 
 
-def result_values(result: dict[str, Any]) -> set[float]:
-    values: set[float] = set()
+def result_values(result: dict[str, Any]) -> list[float]:
+    values: list[float] = []
     for row in result.get("rows") or []:
-        for cell in row:
-            n = _norm(cell)
-            if n is not None:
-                values.add(round(n))
+        values += [n for n in (_norm(cell) for cell in row) if n is not None]
     for fact in (result.get("facts") or {}).values():
         n = _norm(fact.get("value")) if isinstance(fact, dict) else None
         if n is not None:
-            values.add(round(n))
+            values.append(n)
     return values
+
+
+def held(number: float, decimals: int, pool: list[float]) -> bool:
+    """The written number is a cited value at the precision it is written with."""
+    return any(round(v, decimals) == number for v in pool)
 
 
 # ------------------------------------------------------------------------------------------------ scoring
@@ -142,19 +146,25 @@ def score(case: dict[str, Any], export: dict[str, Any], rec: Record, base: httpx
     }
     # numbers: the server checked every text number against the cited results before showing the block; this is an
     # independent re-check of the large numbers (prices, counts) against the cited rows and facts
-    pool: set[float] = set()
+    pool: list[float] = []
     for rid in cited:
-        pool |= result_values(results[rid])
+        pool += result_values(results[rid])
     unmatched = []
     for t in texts:
-        for m in BIG_NUMBER.finditer(DATE.sub(" ", t)):
-            n = _norm(m.group(1))
-            if n is not None and not (1900 <= n <= 2100) and round(n) not in pool:
-                unmatched.append(m.group(1))
+        for m in NUMBER.finditer(DATE.sub(" ", t)):
+            whole, frac = m.group(1), m.group(2) or ""
+            n = _norm(f"{whole}.{frac}" if frac else whole)
+            if n is None or n < 1000 or (not frac and 1900 <= n <= 2100):
+                continue  # small counts, percentages and years are left to the server's richer check
+            if not held(n, len(frac), pool):
+                unmatched.append(m.group(0))
     rec.numbers = {"server_number_check": export.get("number_check"), "unmatched_large_numbers": unmatched}
     # sources: every source a block names belongs to a cited result
     named = {s.get("dataset_id") for b in blocks for s in (b.get("sources") or []) if isinstance(s, dict)}
-    cited_ds = {results[r]["dataset_id"] for r in cited}
+    # a result's sources are its dataset and its source references (a comparison cites both runs, a catalogue its sets)
+    cited_ds = {results[r]["dataset_id"] for r in cited} | {
+        s.get("dataset_id") for r in cited for s in results[r].get("source_refs") or [] if isinstance(s, dict)
+    }
     rec.sources = {
         "named": sorted(x for x in named if x),
         "cited_datasets": sorted(cited_ds),
@@ -207,8 +217,15 @@ def score(case: dict[str, Any], export: dict[str, Any], rec: Record, base: httpx
     expect = case["expect"]
     if expect == "answer":
         if case["tools"] and not called & set(case["tools"]):
-            reasons.append(f"none of {case['tools']} was called")
-        if not cited:
+            if export.get("rebuilt"):  # without the export only the cited results' tools are known
+                rec.notes.append(f"none of {case['tools']} among the cited results' tools")
+            else:
+                reasons.append(f"none of {case['tools']} was called")
+        if not cited and not (unmatched or "limitation" not in rec.answer["block_types"]):
+            rec.notes.append(
+                "no result cited: the answer states that the data is missing (check its limitation)"
+            )
+        elif not cited:
             reasons.append("the answer cites no stored result")
         if case["data_class"] and classes and classes != [case["data_class"]]:
             reasons.append(f"data class {classes}, expected {case['data_class']}")
@@ -295,10 +312,44 @@ class Api:
                         break
         return session_id, run_id, time.monotonic() - started
 
-    def export(self, run_id: str) -> dict[str, Any]:
+    def export(self, run_id: str, session_id: str) -> dict[str, Any]:
+        """The run's export, or, for a role without market.export, the same record rebuilt from what ai.use may read:
+        the run (status, model, usage), the session's answer turn (question and blocks) and every cited result. The
+        rebuilt record lists the tools of the cited results only (the full tool list is in the export)."""
         r = self.client.get(f"/api/v1/analyst/runs/{run_id}/export", params={"format": "json"})
-        r.raise_for_status()
-        return dict(r.json())
+        if r.status_code == 200:
+            return dict(r.json())
+        if r.status_code != 403:
+            r.raise_for_status()
+        run = self.client.get(f"/api/v1/analyst/runs/{run_id}").json()
+        got_session = self.client.get(f"/api/v1/analyst/sessions/{session_id}")
+        if got_session.status_code == 404:  # deleted: its blocks are gone, so it cannot be scored again
+            raise LookupError(f"session {session_id} was deleted; not scored again")
+        session = got_session.json()
+        turns = session.get("turns") or []
+        answer: dict[str, Any] = next((x for x in turns if x.get("run_id") == run_id), {})
+        question = next((x.get("text") for x in turns if x.get("role") == "user"), None)
+        blocks = answer.get("blocks") or []
+        ids = sorted({x["result_id"] for b in blocks for x in _refs(b) if x.get("result_id")})
+        results = []
+        for rid in ids:
+            got = self.client.get(f"/api/v1/analyst/results/{rid}")
+            if got.status_code == 200:
+                results.append(got.json())
+        tools = [{"tool": x.get("tool"), "status": "succeeded", "args": x.get("params")} for x in results]
+        return {
+            "run": run,
+            "question": question,
+            "blocks": blocks,
+            "results": results,
+            "tool_calls": tools,
+            "number_check": "server-side: every shown block passed it",
+            "rebuilt": True,
+        }
+
+    def usage(self, run_id: str) -> dict[str, Any]:
+        """The run's own usage record (ai.use): what the cost cap counts, whatever the export allows."""
+        return dict(self.client.get(f"/api/v1/analyst/runs/{run_id}").json().get("usage") or {})
 
     def delete(self, session_id: str) -> int:
         return self.client.delete(f"/api/v1/analyst/sessions/{session_id}", headers=self._h()).status_code
@@ -335,7 +386,8 @@ def write_report(out: Path, records: list[Record], meta: dict[str, Any]) -> None
             f"{'ok' if not r.numbers.get('unmatched_large_numbers') else 'check: ' + ', '.join(r.numbers['unmatched_large_numbers'][:3])} | "
             f"{'ok' if not r.sources.get('foreign') else 'foreign: ' + ', '.join(r.sources['foreign'])} | "
             f"{len(r.unsupported_claims) or 'none'} | {len(r.tool_errors) or 'none'} | "
-            f"${(r.usage or {}).get('estimated_cost_usd') or 0:.4f} | {'pass' if r.passed else 'FAIL: ' + '; '.join(r.reasons)} |"
+            f"${(r.usage or {}).get('estimated_cost_usd') or 0:.4f} | {'pass' if r.passed else 'FAIL: ' + '; '.join(r.reasons)}"
+            f"{' (' + '; '.join(r.notes) + ')' if r.notes else ''} |"
         )
     lines += ["", "## Each case", ""]
     for r in records:
@@ -353,7 +405,7 @@ def write_report(out: Path, records: list[Record], meta: dict[str, Any]) -> None
             f"- Sources: {json.dumps(r.sources, ensure_ascii=False)}; classes: {json.dumps(r.data_classes, ensure_ascii=False)}",
             f"- Unsupported claims: {r.unsupported_claims or 'none'}; tool errors: {r.tool_errors or 'none'}",
             f"- Usage: {json.dumps(r.usage)}",
-            f"- Result: {'pass' if r.passed else 'FAIL: ' + '; '.join(r.reasons)}",
+            f"- Result: {'pass' if r.passed else 'FAIL: ' + '; '.join(r.reasons)}; notes: {r.notes or 'none'}",
             "",
         ]
     out.with_suffix(".md").write_text("\n".join(lines))
@@ -370,6 +422,9 @@ def main() -> int:
     ap.add_argument("--delete-after", action="store_true", help="soft-delete the suite's sessions afterwards")
     ap.add_argument("--out", type=Path, default=Path("analyst-regression"))
     ap.add_argument("--evaluate-export", type=Path)
+    ap.add_argument(
+        "--rescore", type=Path, help="a previous pass's JSON: score its runs again, asking nothing"
+    )
     ap.add_argument("--case")
     args = ap.parse_args()
     cases = json.loads(CASES_FILE.read_text())["cases"]
@@ -387,23 +442,33 @@ def main() -> int:
     only = {k for k in args.only.split(",") if k}
     chosen = [c for c in cases if not only or c["key"] in only]
     api = Api(args.base, args.persona)
+    prior: dict[str, Any] = {}
+    if args.rescore:
+        prior = {c["key"]: c for c in json.loads(args.rescore.read_text())["cases"]}
+        chosen = [c for c in chosen if prior.get(c["key"], {}).get("run_id")]
     started = datetime.now(UTC).isoformat(timespec="seconds")
     records: list[Record] = []
     spent, worst, tokens = 0.0, 0.0, {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0}
     stopped = None
     for case in chosen:
-        if spent + max(worst, 0.10) > args.cap_usd:
+        if not args.rescore and spent + max(worst, 0.10) > args.cap_usd:  # rescoring asks nothing
             stopped = f"Stopped before {case['key']}: the next run could cross the ${args.cap_usd:.2f} cap."
             break
         rec = Record(
             case["key"], case["category"], case["question"], case["tools"], case["expect"], case["data_class"]
         )
         try:
-            rec.session_id, rec.run_id, rec.seconds = api.ask(case["question"])
-            export = api.export(rec.run_id) if rec.run_id else {}
+            if args.rescore:
+                p = prior[case["key"]]
+                rec.session_id, rec.run_id, rec.seconds = p["session_id"], p["run_id"], p.get("seconds")
+            else:
+                rec.session_id, rec.run_id, rec.seconds = api.ask(case["question"])
+            export = api.export(rec.run_id, rec.session_id) if rec.run_id and rec.session_id else {}
             score(case, export, rec, api.client)
         except Exception as exc:  # noqa: BLE001 - a broken case is recorded, the suite goes on
             rec.reasons = [f"suite error: {type(exc).__name__}: {exc}"]
+        if rec.run_id and not (rec.usage or {}).get("estimated_cost_usd"):
+            rec.usage = api.usage(rec.run_id)  # the cap must see every run's cost, even when scoring failed
         cost = float((rec.usage or {}).get("estimated_cost_usd") or 0.0)
         spent += cost
         worst = max(worst, cost)

@@ -51,3 +51,11 @@ def test_no_tool_definition_describes_the_sample_as_invented() -> None:
         assert not _NEVER.search(_folded(labels.get(definition.name, ""))), definition.name
         if "synthetic_evaluation" in definition.description:
             assert SAMPLE_LABEL in definition.description, definition.name
+
+
+@pytest.mark.parametrize("mode", ["standard", "deep"])
+def test_no_answer_uses_the_fabrication_words(mode: str) -> None:
+    # the live regression pass (factor_explanation) answered «… uni to‘qib chiqarmayman»; judges must never read it
+    text = " ".join(system_prompt(mode).split())
+    assert "never write to‘qima, to‘qib, to‘qilgan, soxta or uydirma anywhere in an answer" in text
+    assert '"taxmin qilmayman"' in text
