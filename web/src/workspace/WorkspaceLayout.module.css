@@ -171,6 +171,36 @@
   transition: opacity var(--tz-motion-hover) var(--tz-ease-standard);
 }
 
+/* On the open rail the group's name is a button that folds and unfolds its destinations (F2e), with a chevron after the
+   name that turns down when the group is open (no turn with reduced motion: the motion tokens are then 0). */
+button.navGroupLabel {
+  display: flex;
+  align-items: center;
+  gap: var(--tz-space-1);
+  width: 100%;
+  min-height: 1.5rem; /* a 24 px target (WCAG 2.5.8) in the label's own space: no margin under it */
+  margin-bottom: 0;
+  padding: 0 var(--tz-space-2) 0 var(--rail-icon);
+  border: 0;
+  border-radius: var(--tz-radius-xs);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.navGroupLabel:hover {
+  color: var(--tz-shell-text);
+}
+
+.navGroupCaret {
+  flex: none;
+  transition: transform var(--tz-motion-control) var(--tz-ease-standard);
+}
+
+.navGroupLabel[aria-expanded='true'] .navGroupCaret {
+  transform: rotate(90deg);
+}
+
 /* A group's destinations and, on the simulator, the «Simulyatsiya — kuzatuv emas» line under them (decision 59). */
 .navBody {
   position: relative;
@@ -271,8 +301,10 @@
   font-weight: var(--tz-weight-semibold);
 }
 
-/* Fold and unfold, at the rail's foot. */
+/* Fold and unfold, at the rail's foot; it stays in view when open groups make the rail scroll (F2e). */
 .railToggle {
+  position: sticky;
+  bottom: 0;
   display: flex;
   align-items: center;
   gap: var(--tz-space-3);
@@ -281,7 +313,7 @@
   padding: 0 var(--tz-space-2) 0 calc(var(--rail-icon) + 2px);
   border: 0;
   border-radius: var(--tz-radius-xs);
-  background: transparent;
+  background: var(--tz-shell-bg);
   color: var(--tz-shell-text-2);
   font: var(--tz-type-caption);
   font-variant-numeric: tabular-nums;
@@ -300,6 +332,7 @@
 }
 
 .navItem:focus-visible,
+.navGroupLabel:focus-visible,
 .brand:focus-visible,
 .menuButton:focus-visible,
 .accountButton:focus-visible,
@@ -312,6 +345,7 @@
 /* On the navy rail the focus ring is the rail's accent (9.98:1 on the navy), drawn inside the item so the
    rail's clipping edge never cuts it. */
 .rail .navItem:focus-visible,
+.rail .navGroupLabel:focus-visible,
 .rail .brand:focus-visible,
 .rail .railToggle:focus-visible,
 .sheet .menuButton:focus-visible {

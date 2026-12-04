@@ -20,10 +20,10 @@ import { Tooltip } from '../design-system/components'
 import { Icon } from '../design-system/icons/Icon'
 import { Swap, WorkspaceMotion } from '../design-system/motionPrimitives'
 import { MobileNav } from './MobileNav'
-import { NAV, canSee, isCurrent, isListed } from './nav'
+import { NAV, canSee, isCurrent, isListed, type NavItem } from './nav'
 import { RAIL_COLLAPSED_KEY } from './railPrefs'
 import { TopbarSlotContext } from './topbarSlot'
-import { SIDEBAR_WIDTH, clampWidth, useMedia, useSidebarPrefs } from './useSidebarPrefs'
+import { SIDEBAR_WIDTH, clampWidth, useFoldedGroups, useMedia, useSidebarPrefs } from './useSidebarPrefs'
 import styles from './WorkspaceLayout.module.css'
 
 function useWorkspaceSurface() {
@@ -148,20 +148,41 @@ function RailTip({ show, label, children }: { show: boolean; label: string; chil
 function Navigation({ collapsed = false }: { collapsed?: boolean }) {
   const { can } = useAuth()
   const { pathname } = useLocation()
+  const visible = (items: readonly NavItem[]) => items.filter((item) => canSee(can, item) && isListed(item))
+  const currentGroup = NAV.find((group) => visible(group.items).some((item) => isCurrent(item, pathname)))?.label ?? null
+  const [folded, toggleGroup] = useFoldedGroups(pathname, currentGroup)
   return (
     <nav id="ws-nav" aria-label="Ish maydoni bo‘limlari" className={styles.nav}>
       {NAV.map((group, index) => {
-        const items = group.items.filter((item) => canSee(can, item) && isListed(item))
+        const items = visible(group.items)
         if (!items.length) return null
         const labelId = `nav-rail-group-${index}`
+        const bodyId = `nav-rail-body-${index}`
+        // The folded rail has no group names to open a group with, so it always shows every destination.
+        const open = collapsed || !folded.has(group.label)
         const simulated = items.some((item) => SIMULATION_ROUTES.includes(item.to) && isCurrent(item, pathname))
         return (
           <div key={group.label} className={styles.navGroup} data-simulated={simulated || undefined}>
-            <p id={labelId} className={styles.navGroupLabel}>
-              {group.label}
-            </p>
+            {collapsed ? (
+              <p id={labelId} className={styles.navGroupLabel}>
+                {group.label}
+              </p>
+            ) : (
+              // The group's name folds and unfolds its destinations (F2e); the chevron after it points down when open.
+              <button
+                type="button"
+                id={labelId}
+                className={styles.navGroupLabel}
+                aria-expanded={open}
+                aria-controls={bodyId}
+                onClick={() => toggleGroup(group.label)}
+              >
+                <span>{group.label}</span>
+                <Icon name="chevron-right" size={16} className={styles.navGroupCaret} />
+              </button>
+            )}
             {/* The group's destinations and, on the simulator, its context line under them. */}
-            <div className={styles.navBody}>
+            <div id={bodyId} className={styles.navBody} hidden={!open}>
               <ul aria-labelledby={labelId}>
                 {items.map((item) => {
                   const current = isCurrent(item, pathname)
