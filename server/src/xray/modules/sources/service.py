@@ -730,6 +730,8 @@ def lineage(
         and file.name.endswith(".csv")
     ):
         raw = _csv_line(conn, file_uuid, row[9])
+    elif file is not None and file.name.startswith("monitoring_") and file.name.endswith(".html"):
+        raw = _monitoring_row(conn, con, dataset_id, row[0], row[1])
     return LineageOut(
         dataset_id=dataset_id,
         data_class=Provenance(data_class),
@@ -748,6 +750,34 @@ def lineage(
         raw=raw,
         snapshot_id=snapshot_id,
     )
+
+
+def _monitoring_row(
+    conn: Connection, con: duckdb.DuckDBPyConnection, dataset_id: str, observation_id: str, obs_date: Any
+) -> dict[str, str] | None:
+    """The uzex.uz monitoring page's row behind this observation, parsed again from the stored page exactly as it was
+    ingested (sources/verify.py: the contract's listed unit and lot included), never fetched. 'sana' and 'narx' are the
+    date and per-unit price the page gives for this observation's date and price type, compared like a CSV row; the
+    page's own value and unit stand beside them. No row for that date and type: None, never a guess."""
+    from xray.modules.sources import verify  # verify imports this module
+
+    try:
+        found = verify.reparse_observations(conn, con, [(dataset_id, observation_id)])
+    except (NotFound, UnprocessableData, OSError, ValueError):
+        return None
+    if len(found) != 1 or found[0].error or found[0].parsed is None:
+        return None
+    p = found[0].parsed
+    if p["obs_date"] != obs_date:
+        return None
+    return {
+        "sana": p["obs_date"].isoformat(),
+        "narx": format(p["price"].normalize(), "f"),
+        "narx_turi": str(p["price_type"]),
+        "sahifadagi_qiymat": str(p["raw_value"] or ""),
+        "sahifadagi_birlik": str(p["published_unit"] or ""),
+        "manba": str(p["source_url"] or ""),
+    }
 
 
 def _csv_line(conn: Connection, file_id: UUID | None, line: int) -> dict[str, str] | None:
