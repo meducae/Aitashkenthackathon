@@ -3,6 +3,9 @@
   flex-wrap: wrap;
   align-items: flex-end;
   gap: var(--tz-space-3);
+  /* A flex item of the terminal's toolbar: without this the dataset's long name sets the row's minimum width and the
+     row overflows a phone (375 px at 360 px). Now the select shrinks and its name ends in an ellipsis. */
+  min-width: 0;
 }
 
 .datasetSelect {
