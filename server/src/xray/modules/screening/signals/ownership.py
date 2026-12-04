@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 
 from xray.db.schema import ref
@@ -41,6 +41,31 @@ class OwnershipView:
     def members(self, unit: str) -> list[str]:
         merged = sorted(inn for inn, u in self.unit_of.items() if u == unit)
         return merged or [unit]
+
+
+def links_fingerprint(ctx: Any) -> tuple[Any, ...] | None:
+    """What fetch_links reads that is outside the snapshot, as a cache key part: the injected links, or the state of
+    ref.ownership_links (rows, the newest creation, the retractions). Links are added and retracted, never edited in
+    place. None when it cannot be read; then a caller caches nothing."""
+    extras = getattr(ctx, "extras", None)
+    if isinstance(extras, dict) and "ownership_links" in extras:
+        return ("injected", tuple(sorted(tuple(map(str, x)) for x in extras["ownership_links"])))
+    links = ref.ownership_links
+    try:
+        from xray.core.db import get_engine
+
+        with get_engine().connect() as conn:
+            row = conn.execute(
+                select(
+                    func.count(),
+                    func.max(links.c.created_at),
+                    func.count(links.c.retracted_at),
+                    func.max(links.c.retracted_at),
+                )
+            ).one()
+    except SQLAlchemyError:
+        return None
+    return ("db", *row)
 
 
 def fetch_links(

@@ -193,3 +193,26 @@ def test_unknown_inputs(sync_ctx: AnalyticsContextImpl) -> None:
     missing = run(sync_ctx, product_key=["nothing~00000000"])
     assert missing.eligibility.eligible is False and rows(missing, "events") == []
     assert "price_synchronization" in service.__all__
+
+
+def test_a_repeat_is_served_from_the_cache_and_new_ownership_links_compute_again(
+    sync_ctx: AnalyticsContextImpl, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Review R6 (24 s on uzex_registry_sample): the same snapshot file, request and ownership links give the cached
+    result, as a copy each caller may change; a new verified link computes the result again."""
+    service.clear_sync_cache()
+    calls: list[int] = []
+    real = service._compute_price_synchronization
+
+    def counted(ctx: Any, req: SynchronizationRequest) -> AnalyticResult:
+        calls.append(1)
+        return real(ctx, req)
+
+    monkeypatch.setattr(service, "_compute_price_synchronization", counted)
+    first = run(sync_ctx, product_key=[CEMENT])
+    second = run(sync_ctx, product_key=[CEMENT])
+    assert len(calls) == 1 and second == first and second is not first
+    sync_ctx.extras["ownership_links"] = [("111111111", "222222222", "control")]
+    run(sync_ctx, product_key=[CEMENT])
+    assert len(calls) == 2
+    service.clear_sync_cache()
