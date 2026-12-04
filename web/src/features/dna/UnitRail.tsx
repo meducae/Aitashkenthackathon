@@ -63,7 +63,8 @@ export function UnitRail({
         />
         <Select
           label="Mahsulot"
-          options={dataset.product_keys.map((k) => ({ id: k.product_key, label: k.spec_label ?? k.label }))}
+          // The Uzbek Latin label; spec_label keeps the source's own text (Russian on uzex.uz), never shown as a name.
+          options={dataset.product_keys.map((k) => ({ id: k.product_key, label: k.label }))}
           selectedKey={product.product_key}
           onSelectionChange={(key) => onScope({ dataset: dataset.dataset_id, product: String(key), eval: mode.synthetic })}
         />

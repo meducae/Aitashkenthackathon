@@ -673,7 +673,7 @@ export default function EntityPage() {
 
   const posted = h.series_kind === 'posted'
   const productLabel = ds?.product_keys.find((k) => k.product_key === productKey)
-  const productName = productLabel?.spec_label ?? productLabel?.label ?? h.product_key
+  const productName = productLabel?.label ?? h.product_key // Uzbek Latin; spec_label is the source's own text
   const caseParam = params.get('case')
   // Decision 16: an entry into the hypotheses workspace. A view opened from a case links back to it; otherwise a case
   // is opened only after the entry's confirmation, fixed to this history's data class and observed period.

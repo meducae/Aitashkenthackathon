@@ -171,6 +171,20 @@ describe('ExplanationRequestPage', () => {
     expect(await screen.findByText('Bu rejimda saqlangan izoh hali yo‘q.')).toBeTruthy()
   })
 
+  it('names products by their Uzbek label in the product select, never the source’s own text', async () => {
+    const uzex = [{
+      ...DATASETS[0],
+      product_keys: [{
+        product_key: 'ammonium_nitrate~1', label: 'Ammiak selitrasi · marki «B»', spec_label: 'Аммиачная селитра марки «Б»',
+        source_label: 'Аммиачная селитра марки «Б»', label_basis: 'transliteration',
+      }],
+    }]
+    stubApi((call) => (call.url.pathname.endsWith('/observations/datasets') ? { body: uzex } : api()(call)))
+    renderAt('/narx-izohi')
+    expect((await screen.findAllByText('Ammiak selitrasi · marki «B»')).length).toBeGreaterThan(0)
+    expect(screen.queryByText('Аммиачная селитра марки «Б»')).toBeNull()
+  })
+
   it('says an event key it cannot open, and puts no other event in its place', async () => {
     stubApi(api())
     renderAt('/narx-izohi?event=episode:zzz')
