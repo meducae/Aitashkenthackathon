@@ -63,6 +63,7 @@ function api(run = explanationRun(), post: (call: Call) => { status?: number; bo
     if (p.endsWith('/observations/datasets')) return { body: DATASETS }
     if (p.endsWith('/market-dna/units')) return { body: unitsResult() }
     if (p.endsWith('/price-explanations') && call.method === 'POST') return post(call)
+    if (p.endsWith('/price-explanations')) return { body: { items: [], total: 0, limit: 10, offset: 0 } }
     if (p.endsWith(`/price-explanations/${run.id}`)) return { body: run }
     return notFound(p)
   }
@@ -131,6 +132,32 @@ describe('ExplanationRequestPage', () => {
       null,
       'retail_shelf',
     ])
+  })
+
+  it('lists the dataset’s stored runs of this mode, each opening its run', async () => {
+    const stored = (id: string, over: object = {}) => ({
+      id, created_at: '2026-12-03T14:26:00Z', dataset_id: 'retail_shelf', dataset_label: 'Do‘kon javon narxlari',
+      data_class: 'estimated_parameters', demo: false, product_key: 'sugar', entity_id: 'E1', entity_label: 'Do‘kon 1',
+      price_type: 'retail_shelf', event_start: '2025-04-01', event_end: '2025-04-01', observed_change_pct: 8,
+      expected_change_pct: 1.2, decomposition_valid: true, attribution_defensible: true, snapshot_id: 's',
+      model_version: 'price_explanation/1.1.0', ...over,
+    })
+    const list = {
+      items: [stored('run-1'), stored('run-s', { data_class: 'synthetic_evaluation' }), stored('run-m', { entity_id: null, entity_label: null })],
+      total: 3, limit: 10, offset: 0,
+    }
+    stubApi((call) => (call.url.pathname.endsWith('/price-explanations') && call.method === 'GET' ? { body: list } : api()(call)))
+    renderAt('/narx-izohi?dataset=retail_shelf&product=sugar')
+    const table = await screen.findByRole('table', { name: 'Saqlangan izohlar' })
+    // The sample's run is not listed outside evaluation mode; a market run reads «Bozor qatori».
+    expect(within(table).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/narx-izohi/run-1', '/narx-izohi/run-m'])
+    expect(within(table).getByText('Bozor qatori')).toBeTruthy()
+  })
+
+  it('says when the dataset has no stored runs yet', async () => {
+    stubApi(api())
+    renderAt('/narx-izohi?dataset=retail_shelf&product=sugar')
+    expect(await screen.findByText('Bu to‘plam bo‘yicha saqlangan izoh hali yo‘q.')).toBeTruthy()
   })
 
   it('says an event key it cannot open, and puts no other event in its place', async () => {

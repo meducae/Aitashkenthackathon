@@ -1579,7 +1579,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Stored price explanations, newest first (read-only) */
+        get: operations["list_explanations_api_v1_price_explanations_get"];
         put?: never;
         /** Explain a price change */
         post: operations["create_explanation_api_v1_price_explanations_post"];
@@ -6709,6 +6710,57 @@ export interface components {
             /** Drivers */
             drivers?: ("usd_uzs" | "wholesale_price" | "seasonality" | "common_market_shock" | "retail_benchmark" | "inflation" | "fuel")[];
         };
+        /**
+         * ExplanationSummaryOut
+         * @description A stored price explanation as a list row (GET /price-explanations): enough to find a run and open it.
+         */
+        ExplanationSummaryOut: {
+            /** Id */
+            id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Dataset Id */
+            dataset_id: string;
+            /** Dataset Label */
+            dataset_label: string | null;
+            /** Data Class */
+            data_class: string;
+            /** Demo */
+            demo: boolean;
+            /** Product Key */
+            product_key: string;
+            /** Entity Id */
+            entity_id: string | null;
+            /** Entity Label */
+            entity_label: string | null;
+            /** Price Type */
+            price_type: string | null;
+            /**
+             * Event Start
+             * Format: date
+             */
+            event_start: string;
+            /**
+             * Event End
+             * Format: date
+             */
+            event_end: string;
+            /** Observed Change Pct */
+            observed_change_pct: number | null;
+            /** Expected Change Pct */
+            expected_change_pct: number | null;
+            /** Decomposition Valid */
+            decomposition_valid: boolean;
+            /** Attribution Defensible */
+            attribution_defensible: boolean | null;
+            /** Snapshot Id */
+            snapshot_id: string | null;
+            /** Model Version */
+            model_version: string;
+        };
         /** ExportConfig */
         ExportConfig: {
             /** Formats */
@@ -9598,6 +9650,22 @@ export interface components {
         Page_Episode_: {
             /** Items */
             items: components["schemas"]["Episode"][];
+            /** Total */
+            total?: number | null;
+            /** Limit */
+            limit: number;
+            /**
+             * Offset
+             * @default 0
+             */
+            offset: number;
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /** Page[ExplanationSummaryOut] */
+        Page_ExplanationSummaryOut_: {
+            /** Items */
+            items: components["schemas"]["ExplanationSummaryOut"][];
             /** Total */
             total?: number | null;
             /** Limit */
@@ -13359,6 +13427,7 @@ export type ExpectedPathPoint = components['schemas']['ExpectedPathPoint'];
 export type ExplanationOut = components['schemas']['ExplanationOut'];
 export type ExplanationPathStep = components['schemas']['ExplanationPathStep'];
 export type ExplanationRequest = components['schemas']['ExplanationRequest'];
+export type ExplanationSummaryOut = components['schemas']['ExplanationSummaryOut'];
 export type ExportConfig = components['schemas']['ExportConfig'];
 export type Fact = components['schemas']['Fact'];
 export type FactorContext = components['schemas']['FactorContext'];
@@ -13477,6 +13546,7 @@ export type PageCaseSummary = components['schemas']['Page_CaseSummary_'];
 export type PageDetectorEvaluationOut = components['schemas']['Page_DetectorEvaluationOut_'];
 export type PageDnaProfileOut = components['schemas']['Page_DnaProfileOut_'];
 export type PageEpisode = components['schemas']['Page_Episode_'];
+export type PageExplanationSummaryOut = components['schemas']['Page_ExplanationSummaryOut_'];
 export type PageHypothesisEvaluation = components['schemas']['Page_HypothesisEvaluation_'];
 export type PageHypothesisRunSummary = components['schemas']['Page_HypothesisRunSummary_'];
 export type PageIngestionRunOut = components['schemas']['Page_IngestionRunOut_'];
@@ -16716,6 +16786,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DnaProfileOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_explanations_api_v1_price_explanations_get: {
+        parameters: {
+            query?: {
+                dataset_id?: string | null;
+                product_key?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_ExplanationSummaryOut_"];
                 };
             };
             /** @description Validation Error */

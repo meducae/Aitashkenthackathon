@@ -15,6 +15,7 @@ import {
   DemoBadge,
   EmptyState,
   ErrorState,
+  Link,
   Notice,
   PageHeader,
   Section,
@@ -22,10 +23,18 @@ import {
   Skeleton,
   Switch,
 } from '../../design-system/components'
-import { formatDate } from '../../lib/format'
+import { formatDate, formatPercent } from '../../lib/format'
 import { DataClassBadge, NonObservedNotice, SourceLink } from '../shared/DataClassBadge'
-import { isForbidden, isNoSnapshot, useCreateExplanation, useObservationDatasets, useUnits } from './api'
-import { DRIVER_OPTIONS, draftFromParams, draftProblem, explanationMode, requestBody, type Driver } from './explanation'
+import {
+  isForbidden,
+  isNoSnapshot,
+  useCreateExplanation,
+  useObservationDatasets,
+  useStoredExplanations,
+  useUnits,
+  type ObservationDatasetOut,
+} from './api'
+import { DRIVER_OPTIONS, draftFromParams, draftProblem, explanationMode, requestBody, runShown, type Driver } from './explanation'
 import { offeredPriceTypes, tableRecords } from './model'
 import styles from './DnaPage.module.css'
 
@@ -166,6 +175,7 @@ export default function ExplanationRequestPage() {
           «{params.get('event')}» bu sahifada ochilmaydi: narx harakatini quyidagi so‘rovda tanlang.
         </Notice>
       )}
+      <StoredRuns dataset={dataset} synthetic={mode.synthetic} />
 
       <Section title="Qaysi narx harakati izohlanadi" description="Model faqat hodisagacha bo‘lgan davrlarda o‘qitiladi.">
         <form
@@ -252,5 +262,59 @@ export default function ExplanationRequestPage() {
         )}
       </Section>
     </div>
+  )
+}
+
+/** The dataset's stored runs, newest first: a judge opens an explanation without starting a new one (read-only). The
+ * mode's own runs only: a run on observed prices outside evaluation mode, the sample's in it, demo data never. */
+function StoredRuns({ dataset, synthetic }: { dataset: ObservationDatasetOut; synthetic: boolean }) {
+  const runsQ = useStoredExplanations(dataset.dataset_id)
+  if (!runsQ.data) return null // the list never holds up the request form
+  const runs = runsQ.data.items.filter((r) => runShown(r.data_class, synthetic) && !r.demo)
+  const product = (key: string) => dataset.product_keys.find((k) => k.product_key === key)?.label ?? key
+  return (
+    <Section title="Saqlangan izohlar" description="Shu to‘plam bo‘yicha oxirgi izohlar: ochish yangi hisob boshlamaydi.">
+      {runs.length === 0 ? (
+        <p className={styles.muted}>Bu to‘plam bo‘yicha saqlangan izoh hali yo‘q.</p>
+      ) : (
+        <div className={styles.tableScroll}>
+          <table className={styles.table}>
+            <caption className={styles.srOnly}>Saqlangan izohlar</caption>
+            <thead>
+              <tr>
+                <th scope="col">Tovar</th>
+                <th scope="col">Birlik</th>
+                <th scope="col">Davr</th>
+                <th scope="col" className={styles.num}>
+                  Kuzatilgan
+                </th>
+                <th scope="col" className={styles.num}>
+                  Kutilgan
+                </th>
+                <th scope="col">Saqlangan</th>
+              </tr>
+            </thead>
+            <tbody>
+              {runs.map((r) => (
+                <tr key={r.id}>
+                  <th scope="row">
+                    <Link href={`/narx-izohi/${encodeURIComponent(r.id)}${synthetic ? '?eval=1' : ''}`}>
+                      {product(r.product_key)}
+                    </Link>
+                  </th>
+                  <td>{r.entity_label ?? 'Bozor qatori'}</td>
+                  <td>
+                    {formatDate(r.event_start)} – {formatDate(r.event_end)}
+                  </td>
+                  <td className={styles.num}>{formatPercent(r.observed_change_pct, 1)}</td>
+                  <td className={styles.num}>{r.decomposition_valid ? formatPercent(r.expected_change_pct, 1) : '—'}</td>
+                  <td>{formatDate(r.created_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Section>
   )
 }
