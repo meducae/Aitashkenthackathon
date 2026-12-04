@@ -180,6 +180,60 @@ describe('Price terminal (/grafik)', () => {
     expect(charts.some((c) => c.title === 'sugar · range_min')).toBe(false)
   })
 
+  it('moves on once to another price type when the product has no series for the first, never looping (narx06, fuels)', async () => {
+    const seriesCalls: URL[] = []
+    const stubSeries = (missing: (priceType: string | null) => boolean) =>
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: string) => {
+          const url = new URL(input, 'http://localhost')
+          if (url.pathname.endsWith('/observations/series')) {
+            seriesCalls.push(url)
+            if (missing(url.searchParams.get('price_type'))) {
+              return new Response(JSON.stringify({ title: 'Qator yo‘q', status: 422, detail: 'Bu narx turi uchun qator yo‘q', code: 'unprocessable' }), {
+                status: 422,
+                headers: { 'Content-Type': 'application/problem+json' },
+              })
+            }
+            return new Response(JSON.stringify(seriesResult({ title_uz: `${url.searchParams.get('product_key')} · ${url.searchParams.get('price_type')}` })), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            })
+          }
+          const body = url.pathname.endsWith('/observations/datasets') ? DATASETS : url.pathname.endsWith('/observations/market-watch') ? WATCH : {}
+          return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
+        }),
+      )
+    // Only the maximum is quoted for flour: the minimum (the primary type) answers 422, the page moves on to it.
+    stubSeries((t) => t === 'range_min')
+    renderAt('/grafik?product_key=flour&dataset_id=uzex_sugar')
+    expect(await screen.findByRole('img', { name: 'flour · range_max' })).toBeTruthy()
+    await waitFor(() => expect(nav.search).toContain('price_type=range_max'))
+  })
+
+  it('ends on the stated error when no price type has a series, after trying each once', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const url = new URL(input, 'http://localhost')
+        if (url.pathname.endsWith('/observations/series')) {
+          return new Response(JSON.stringify({ title: 'Qator yo‘q', status: 422, detail: 'Bu narx turi uchun qator yo‘q', code: 'unprocessable' }), {
+            status: 422,
+            headers: { 'Content-Type': 'application/problem+json' },
+          })
+        }
+        const body = url.pathname.endsWith('/observations/datasets') ? DATASETS : url.pathname.endsWith('/observations/market-watch') ? WATCH : {}
+        return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }),
+    )
+    renderAt('/grafik?product_key=flour&dataset_id=uzex_sugar')
+    expect(await screen.findByRole('heading', { name: 'Narx qatori yuklanmadi' })).toBeTruthy()
+    const calls = (fetch as unknown as { mock: { calls: [string][] } }).mock.calls.map(([u]) => new URL(u, 'http://localhost'))
+    const types = calls.filter((u) => u.pathname.endsWith('/observations/series')).map((u) => u.searchParams.get('price_type'))
+    expect(new Set(types)).toEqual(new Set(['range_min', 'range_max']))
+    expect(types.length).toBeLessThanOrEqual(3)
+  })
+
   it('keeps the change chip in a narrow watch: the price may shrink and its unit sits under it (narx06)', async () => {
     const { readFileSync } = await import('node:fs')
     const css = readFileSync('src/features/terminal/ChartsTerminal.module.css', 'utf8')
